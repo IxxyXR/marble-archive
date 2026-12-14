@@ -1,0 +1,30 @@
+# Only version code and documentation. All generated files are local by default.
+/*
+!/.gitignore
+!/README.md
+!/work/
+/work/*
+!/work/archive.py
+!/work/catalog.py
+!/work/preserve.py
+!/work/report.py
+!/work/drive_config.py
+!/work/drives.example.json
+!/work/thumb_queue.py
+!/work/test_queue.py
+!/outputs/
+/outputs/*
+!/outputs/MarbleBrowser/
+/outputs/MarbleBrowser/*
+!/outputs/MarbleBrowser/browser.py
+!/outputs/MarbleBrowser/launch.py
+!/outputs/MarbleBrowser/Open Marble.cmd
+!/outputs/MarbleBrowser/README.md
+!/outputs/MarbleBrowser/site/
+/outputs/MarbleBrowser/site/*
+!/outputs/MarbleBrowser/site/*.js
+!/outputs/MarbleBrowser/site/*.mjs
+!/outputs/MarbleBrowser/site/*.html
+!/outputs/MarbleBrowser/site/*.css
+!/outputs/MarbleBrowser/site/icon.svg
+!/outputs/MarbleBrowser/site/PLAYCANVAS-LICENSE.txt
