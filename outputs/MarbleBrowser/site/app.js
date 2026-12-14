@@ -49,7 +49,7 @@ function card(r){
 const pageCount=()=>Math.max(1,Math.ceil(filtered.length/limit))
 function syncURL(push=false){
  const q=new URLSearchParams()
- if($('engine').value!=='pc')q.set('renderer',$('engine').value)
+ if($('engine').value!=='lod')q.set('renderer',$('engine').value)
  for(const id of fields){
   const value=$(id).value
   const def=id==='available'?(local?'yes':''):id==='order'?'new':''

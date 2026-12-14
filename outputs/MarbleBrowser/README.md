@@ -41,7 +41,7 @@ Use http://127.0.0.1:8765/?creator=andybak for an exact creator filter. The gall
 
 ## Comparing single-world renderers
 
-1. Open a world and choose **PlayCanvas**, **Spark · Auto LOD** or **Spark · Full** at the top left. Use `?renderer=lod` or `?renderer=spark` to link to a Spark mode. PlayCanvas remains the default and runs World Radio.
+1. Open a world and choose **PlayCanvas**, **Spark · Auto LOD** or **Spark · Full** at the top left. Single worlds default to **Spark · Auto LOD**. Use `?renderer=pc` for PlayCanvas or `?renderer=spark` for Spark Full. World Radio uses PlayCanvas.
 2. All three modes load the original SPZ. Spark Auto LOD builds a temporary hierarchy in a worker after downloading the entire file. Spark selects the budget for the device. There is no hierarchy stored on disk. Selecting another renderer reloads the scene at its starting pose.
 3. On a headset, enter VR, look around for at least 10 seconds, then exit VR to read **Last VR avg**. This estimates application frame rate through the last completed sampling interval. Spark also reports the active splat count at that sample. These readings cannot measure compositor reprojection or GPU time.
 
