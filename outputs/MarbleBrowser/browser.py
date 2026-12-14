@@ -1,0 +1,179 @@
+"""Read-only local Marble gallery and static index exporter."""
+import argparse, csv, gzip, json, mimetypes, os, re, shutil, sqlite3, threading, time
+from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
+from pathlib import Path
+from urllib.parse import urlsplit
+from contextlib import closing
+
+SITE = Path(__file__).resolve().parent/'site'
+ROOT = Path('E:/MarbleArchive')
+INDEX = b''
+FILES = {}
+PROMPTS = {}
+GUID = r'[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}'
+def connect(name):
+    return closing(sqlite3.connect((ROOT/name).as_uri()+'?mode=ro', uri=True, timeout=10))
+
+def scan():
+    # Short read transactions let the two live archive workers keep writing.
+    with connect('recent.db') as db:
+        last = 0
+        end = db.execute('select max(rowid) from worlds').fetchone()[0] or 0
+        while last < end:
+            group = db.execute('select rowid,id,record from worlds where rowid>? and rowid<=? order by rowid limit 400',(last,end)).fetchall()
+            if not group: break
+            for last,uid,record in group:
+                if re.fullmatch(GUID,uid):
+                    yield uid,json.loads(record)
+
+def pack(rows,local):
+    return gzip.compress(json.dumps(dict(local=local,rows=rows),ensure_ascii=False,separators=(',',':')).encode(),compresslevel=2)
+
+def entry(uid,r):
+    return [uid,r.get('title') or 'Untitled',r.get('creator') or r.get('display_name') or '',r.get('prompt_type') or 'unknown',bool(r.get('is_pano')),r.get('model') or '',(r.get('created') or '')[:10],0,0,0,0]
+
+def refresh():
+    global INDEX,FILES
+    rows={}
+    last=0
+    while True:
+        try:
+            with connect('recent.db') as db:
+                end=db.execute('select max(rowid) from worlds').fetchone()[0] or 0
+                while last<end:
+                    group=db.execute('select rowid,id,record from worlds where rowid>? and rowid<=? order by rowid limit 400',(last,end)).fetchall()
+                    if not group:break
+                    prompts=[]
+                    for n,uid,record in group:
+                        rec=json.loads(record)
+                        rows[uid]=entry(uid,rec)
+                        prompts.append([uid,rec.get('text_prompt') or ''])
+                    PROMPTS[group[0][0]]=gzip.compress(json.dumps(prompts,ensure_ascii=False).encode(),compresslevel=1)
+                    last=group[-1][0]
+            paths={}
+            with connect('downloads.sqlite') as db:
+                for table,ext in [('downloads','spz'),('thumbs','webp')]:
+                    for uid,p,size in db.execute(f'select id,path,bytes from {table} where path is not null').fetchall():
+                        if uid not in rows:continue
+                        path=Path(p)
+                        if path.name!=f'{uid}.{ext}' or path.parent.name!=uid[:2] or path.parts[1:3]!=('MarbleArchive','splats'):continue
+                        paths[f'{uid}.{ext}']=path
+                        rows[uid][7 if ext=='spz' else 8]=size
+                for uid,n in db.execute('select id,points from downloads where points is not null').fetchall():
+                    if uid in rows:rows[uid][9]=n
+            FILES=paths
+            INDEX=pack(list(rows.values()),True)
+            time.sleep(90)
+        except Exception as e:
+            print(f'Index refresh failed: {e}',flush=True)
+            time.sleep(10)
+
+def detail(uid):
+    with connect('recent.db') as db:
+        row=db.execute('select record from worlds where id=?',(uid,)).fetchone()
+    if not row:return None
+    rec=json.loads(row[0])
+    path=FILES.get(f'{uid}.spz')
+    if path and path.with_suffix('.json').is_file():
+        other=json.loads(path.with_suffix('.json').read_bytes())
+        rec['marble_detail']=other.get('marble_detail')
+        rec['sha256']=other.get('sha256')
+    return rec
+
+class Handler(BaseHTTPRequestHandler):
+    def log_message(self,*args):pass
+    def send(self,data,mime,compressed=False):
+        self.send_response(200)
+        self.send_header('Content-Type',mime)
+        self.send_header('Content-Length',str(len(data)))
+        self.send_header('Cache-Control','no-cache')
+        if compressed:self.send_header('Content-Encoding','gzip')
+        self.end_headers()
+        self.wfile.write(data)
+    def do_GET(self):
+        try:
+            if self.headers.get('Host','').split(':')[0] not in ('127.0.0.1','localhost'):return self.send_error(403)
+            key=urlsplit(self.path).path.lstrip('/') or 'index.html'
+            if key=='prompts.json':
+                chunks=list(PROMPTS.values())
+                self.send_response(200)
+                self.send_header('Content-Type','application/json')
+                self.send_header('Content-Encoding','gzip')
+                self.end_headers()
+                with gzip.GzipFile(fileobj=self.wfile,mode='wb',compresslevel=1) as out:
+                    out.write(b'[')
+                    for i,v in enumerate(chunks):
+                        if i:out.write(b',')
+                        out.write(gzip.decompress(v)[1:-1])
+                    out.write(b']')
+                return
+            if key=='index.json':
+                if not INDEX:return self.send_error(503)
+                return self.send(INDEX,'application/json',True)
+            m=re.fullmatch(f'data/({GUID})\\.json',key)
+            if m:
+                r=detail(m[1])
+                if r:return self.send(json.dumps(r).encode(),'application/json')
+            if key=='ready' and INDEX:return self.send(b'MarbleBrowser','text/plain')
+            if key.startswith('media/') and key[6:] in FILES:
+                p=FILES[key[6:]]
+                with p.open('rb') as f:
+                    self.send_response(200)
+                    self.send_header('Content-Length',str(os.fstat(f.fileno()).st_size))
+                    self.send_header('Content-Type','image/webp' if p.suffix=='.webp' else 'application/octet-stream')
+                    self.send_header('Cache-Control','private, max-age=86400')
+                    self.end_headers()
+                    shutil.copyfileobj(f,self.wfile,256*1024)
+                return
+            if re.fullmatch('[a-zA-Z0-9_.-]+',key) and (SITE/key).is_file():
+                mime='text/javascript' if key.endswith(('.mjs','.js')) else mimetypes.guess_type(key)[0] or 'application/octet-stream'
+                return self.send((SITE/key).read_bytes(),mime)
+            self.send_error(404)
+        except (ConnectionError,BrokenPipeError):pass
+        except FileNotFoundError:self.send_error(404)
+        except Exception as e:self.send_error(500,str(e))
+
+def export(folder,manifest):
+    # A deliberate allow-list. No local paths or raw source metadata are published.
+    with manifest.open(encoding='utf-8-sig',newline='') as f:
+        links={r['id']:r for r in csv.DictReader(f)}
+    folder.mkdir(parents=True,exist_ok=False)
+    shutil.copytree(SITE,folder,dirs_exist_ok=True)
+    data=folder/'data'
+    data.mkdir()
+    rows=[]
+    prompts=[]
+    with connect('downloads.sqlite') as db:
+        sizes=dict((i,(b,n)) for i,b,n in db.execute('select id,bytes,points from downloads where path is not null'))
+    for uid,r in scan():
+        if uid not in links:continue
+        row=entry(uid,r)
+        s,w=(links[uid].get(k,'').strip() for k in ('spz','webp'))
+        for url in (s,w):
+            if url and not (url.startswith('https://') or re.fullmatch(r'[\w/-]+\.(spz|webp)',url)):raise ValueError(uid)
+        row[7],row[9]=sizes.get(uid,(0,0)) if s else (0,0)
+        row[8]=bool(w)
+        row[10]=[s,w]
+        rows.append(row)
+        prompts.append([uid,r.get('text_prompt') or ''])
+        fields=['id','creator','title','prompt_type','is_pano','model','created','text_prompt']
+        (data/f'{uid}.json').write_text(json.dumps({k:r.get(k) for k in fields}),encoding='utf8')
+    (folder/'prompts.json').write_text(json.dumps(prompts,ensure_ascii=False),encoding='utf8')
+    (folder/'index.json').write_bytes(gzip.decompress(pack(rows,False)))
+    print(f'Exported {len(rows)} worlds locally.')
+
+if __name__=='__main__':
+    cli=argparse.ArgumentParser()
+    cli.add_argument('--port',type=int,default=8765)
+    cli.add_argument('--root',type=Path,default=ROOT)
+    cli.add_argument('--export',type=Path)
+    cli.add_argument('--manifest',type=Path)
+    args=cli.parse_args()
+    ROOT=args.root.resolve()
+    if args.export:
+        if not args.manifest:cli.error('Supply --manifest links.csv')
+        export(args.export,args.manifest)
+    else:
+        server=ThreadingHTTPServer(('127.0.0.1',args.port),Handler)
+        threading.Thread(target=refresh,daemon=True).start()
+        server.serve_forever()

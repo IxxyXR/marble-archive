@@ -1,0 +1,22 @@
+# Marble Archive
+
+A local browser and preservation toolkit for Marble Gaussian splat worlds. World Radio plays a shuffled sequence of worlds from the current search or saved collection.
+
+## Browse an existing archive
+
+1. Install Python 3.10 or newer. The browser server uses only the standard library.
+2. From the repository root, run `python outputs/MarbleBrowser/browser.py --root E:/MarbleArchive`. Supply the directory containing `recent.db` and `downloads.sqlite`. The download database records absolute paths, so the corresponding drives must be mounted.
+3. Open [the gallery](http://127.0.0.1:8765/) in a WebGL2 browser. The local viewer includes PlayCanvas 2.24.4 and a modified SPZ parser for Marble v2 rotations.
+
+See the [browser guide](outputs/MarbleBrowser/README.md) for controls, offline use and building a static website from a list of approved URLs. No archive data or hosted assets are included.
+
+## Archive maintenance
+
+The scripts under `work/` maintain an existing Windows archive. They assume its SQLite schema, paths and collection history. These are operator tools for a particular archive, not a general-purpose installer. Do not launch them against an unrelated archive.
+
+1. The catalogue worker uses `work/catalog.py`, `work/preserve.py` and `work/report.py`. It resumes from page tokens in `E:/MarbleArchive/recent.db`, records public metadata and writes catalogue snapshots. The historical backfill covers pages 1 through 176.
+2. The download worker uses `work/archive.py` and `work/thumb_queue.py`. It requires Pillow. It checks SPZ headers and gzip integrity, computes SHA-256 checksums, and records download progress in `downloads.sqlite`. Queue order is image-based SPZs, other or unclassified SPZs, thumbnails for those two groups, text-only SPZs, then remaining thumbnails.
+3. Both workers use `work/drives.local.json`. Copy `work/drives.example.json` and supply the Windows volume serial numbers in storage order, with E as the primary archive. Only include drives intended for this archive. The downloader can consume all but 10 GB of free space per configured drive.
+4. Run `python work/test_queue.py` to check ordering without accessing the network or real archive. Run maintenance scripts from the repository root. To pause after the current batch, create `work/pause-archive-only` for downloads or `work/stop-catalogue` for the catalogue.
+
+Only archive and redistribute material you have permission to use. Review metadata before publishing. The viewer includes the [PlayCanvas license](outputs/MarbleBrowser/site/PLAYCANVAS-LICENSE.txt).

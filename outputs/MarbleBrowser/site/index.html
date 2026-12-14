@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Marble Archive</title><link rel="stylesheet" href="style.css"><link rel="icon" href="icon.svg"><link rel="stylesheet" href="radio.css"></head>
+<body><header><div class="wrap top"><a class="brand" href="./"><img src="icon.svg" alt="">Marble Archive</a><nav><button id="all" class="active"><i data-i="grid"></i>Explore</button><button id="saved"><i data-i="heart"></i>Saved <small id="favcount"></small></button></nav><div id="source"><b></b><span>Connecting</span></div></div></header>
+<main class="wrap">
+<section class="intro"><div><h1>Worlds <span id="total"></span></h1><div id="stats">Reading the catalogue…</div></div>
+<div class="tools"><label class="search"><i data-i="search"></i><input type="search" id="query" aria-label="Search worlds" placeholder="Search by title or creator"><kbd>/</kbd></label><button id="shuffle" title="Random world" aria-label="Random world"><i data-i="shuffle"></i></button><button id="radioOpen" disabled class="primary" title="Play shuffled worlds from these results"><i data-i="radio"></i>Radio</button></div></section>
+<section class="filters"><div class="group"><label><i data-i="box"></i><select id="available" aria-label="Availability"><option value="yes">Downloaded</option><option value="">All worlds</option><option value="no">Metadata only</option></select></label><label><i data-i="image"></i><select id="type" aria-label="Input type"><option value="">All inputs</option><option value="image">Single image</option><option value="pano">Panorama</option><option value="multi-image">Multi-image</option><option value="video">Video</option><option value="text">Text only</option><option value="unknown">Unknown</option></select></label>
+<button id="more"><i data-i="tune"></i>Filters</button><button hidden id="clear">Reset</button></div>
+<div class="group"><label class="sort"><i data-i="sort"></i><select id="order" aria-label="Sort"><option value="new">Newest first</option><option value="old">Oldest first</option><option value="large">Largest first</option><option value="small">Smallest first</option><option value="az">Title A–Z</option></select></label><div class="toggle"><button id="grid" title="Grid view" class="on"><i data-i="grid"></i></button><button id="list" title="List view"><i data-i="list"></i></button></div></div></section>
+<div hidden id="extra"><label><input type="checkbox" id="prompts"> <span id="scope">Include prompts in search</span></label><label>Model <select id="model"><option value="">All models</option></select></label><label>From <input id="from" type="date"></label><label>To <input id="to" type="date"></label><label>Creator <input type="search" id="author" placeholder="Exact username"></label></div>
+<div id="pagesTop" class="pager" role="navigation" aria-label="Pages above results"></div><section id="cards"></section><div id="tail" role="status"></div><div id="pagesBottom" class="pager" role="navigation" aria-label="Pages below results"></div></main>
+<dialog id="world"><div class="sheet"><div id="stage"><div id="scene"></div><div id="playbar"><button id="reset" title="Reset camera"><i data-i="reset"></i></button><span>Drag to look · WASD to move · Q/E down/up · Scroll to travel</span><button id="full" title="Full screen"><i data-i="full"></i></button></div><div id="state"></div></div>
+<aside><div class="actions"><button id="prev" title="Previous world">←</button><button id="next" title="Next world">→</button><span></span><button id="save" title="Save"><i data-i="heart"></i></button><button id="share" title="Copy link"><i data-i="link"></i></button><button id="close" title="Close"><i data-i="x"></i></button></div><div id="info"></div></aside></div></dialog>
+<dialog id="radio" aria-label="World Radio">
+<div id="radioScene"></div><div id="rstatus" role="status"></div>
+<div class="radioUI">
+<div class="rtop">
+<div class="rlabel"><i data-i="radio"></i>World Radio <span id="rsize"></span></div>
+<div class="rgroup">
+<button class="glass" id="rexplore">Explore world</button>
+<button class="glass" id="rfull" title="Full screen" aria-label="Full screen"><i data-i="full"></i></button>
+<button class="glass rclose" id="rclose" title="Exit Radio (Esc)" aria-label="Exit Radio"><i data-i="x"></i></button>
+</div></div>
+<div id="radioInfo" hidden></div>
+<div><div class="rfoot">
+<div class="rname"><div id="rtitle"></div><div id="rby"></div></div>
+<div class="rcontrols">
+<div class="rgroup glass rsettings">
+<button id="rfav" title="Save world (F)" aria-label="Save world"><i data-i="heart"></i></button>
+<button id="rinfo" title="World info (I)" aria-label="World info"><i data-i="info"></i></button>
+<button id="rmotion" title="Camera movement (M)" aria-label="Camera movement"><i data-i="motion"></i></button>
+<button id="rmusic" title="Choose music from this device" aria-label="Choose music"><i data-i="music"></i></button>
+<input type="file" id="rfile" accept="audio/*" hidden>
+<select aria-label="Seconds per world" id="rduration" title="Seconds per world"><option value="12">12 s</option><option value="20">20 s</option><option value="30">30 s</option><option value="60">60 s</option></select>
+</div>
+<div class="rtransport glass">
+<button id="rprev" title="Previous world (←)" aria-label="Previous world"><i data-i="previous"></i></button>
+<button id="rplay" aria-label="Pause"></button>
+<button id="rnext" title="Next world (→)" aria-label="Next world"><i data-i="next"></i></button>
+</div></div></div>
+<div id="rprogress"><div id="rbar"></div></div><div id="rtime"></div></div>
+</div></dialog>
+<script type="module" src="app.js"></script></body></html>

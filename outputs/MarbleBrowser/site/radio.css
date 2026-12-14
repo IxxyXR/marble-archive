@@ -1,0 +1,50 @@
+#radioOpen{gap:10px;display:flex;font-size:14px;width:auto;padding:0 17px}
+#shuffle{border:1px solid var(--line);background:white;width:44px;height:44px}
+#shuffle:hover{background:#e8efec}
+#radio{position:fixed;inset:0;width:100vw;height:100dvh;max-width:none;max-height:none;margin:0;color:#fff;background:#05080b;border-radius:0;--mint:#70efd0;--pad:clamp(18px,3vw,54px);color-scheme:dark}
+#radio::backdrop{background:#05080b}
+#radioScene,#radioScene canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
+#radioScene{opacity:0;transition:opacity .62s ease}
+#radioScene.show{opacity:1}
+#radioScene canvas{cursor:grab}
+#radioScene canvas:active{cursor:grabbing}
+#radio button{padding:0 12px;min-width:40px;height:42px;color:white;font-size:14px;border-radius:24px}
+#radio button:hover,#radio button:focus-visible{background:#fff2}
+#radio button:disabled{opacity:.35}
+#radio svg{width:20px;height:20px}
+#radio .radioUI{position:absolute;inset:0;pointer-events:none;display:flex;flex-direction:column;justify-content:space-between;background:linear-gradient(#04090eb0,transparent 23%,transparent 48%,#03070ce6);padding:var(--pad);transition:opacity .45s}
+#radio .radioUI :is(button,select,input),#radioInfo{pointer-events:auto}
+#radio.quiet .radioUI{opacity:0}
+#radio.quiet canvas{cursor:none}
+.rtop,.rfoot,.rgroup,.rtransport,.rlabel,#rtime{display:flex;align-items:center;gap:10px}
+.rtop,.rfoot{justify-content:space-between}
+.rlabel{font-size:18px;font-weight:650;letter-spacing:-.5px;text-shadow:0 1px 4px #0005}
+.rlabel svg{color:var(--mint)}
+#rsize{font-size:13px;font-weight:400;letter-spacing:0;border-left:1px solid #fff5;padding-left:13px;margin-left:4px}
+#radio .glass{border:1px solid #ffffff32;background:#10161dcc;backdrop-filter:blur(18px);border-radius:40px;pointer-events:auto}
+#radio .glass:hover{background:#19262ddd}
+#radio .rtransport{padding:6px;gap:1px}
+#radio #rplay{background:#fff;color:#102622;width:48px;height:48px;padding:0}
+#radio #rplay:hover{background:var(--mint)}
+#radio #rplay svg{fill:currentColor}
+#radio #rfav.liked svg{fill:#ff8096;color:#ff8096}
+#radio .rname{max-width:min(42vw,725px);text-shadow:0 1px 8px #0008}
+#rtitle{font-size:clamp(21px,2.25vw,42px);font-weight:620;letter-spacing:-.04em;text-wrap:balance;margin-bottom:8px;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+#rby{font-size:15px;color:#edf1f1}
+#radio .rfoot{gap:20px;align-items:end}
+#radio .rcontrols{display:flex;align-items:center;flex-wrap:wrap;gap:14px;justify-content:flex-end}
+#radio select{font-size:14px;border-radius:18px;padding:0 7px;height:38px;cursor:pointer;color:#fff;background:#161e23}
+#radio .rsettings{gap:0;padding:4px}
+#radio .rsettings button{padding:0 10px}
+#radio .accent{color:var(--mint)}
+#radioInfo{align-self:flex-end;max-width:420px;max-height:54vh;overflow:auto;line-height:1.55;padding:22px;background:#0e191ef2;border:1px solid #fff3;border-radius:18px;white-space:pre-wrap;overflow-wrap:anywhere}
+#rprogress{height:3px;background:#ffffff47;margin-top:23px;overflow:hidden;border-radius:4px}
+#rbar{height:100%;background:var(--mint);transform-origin:left;transform:scaleX(0)}
+#rstatus{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);font-size:15px;pointer-events:none;text-align:center;text-shadow:0 1px 8px #000}
+#rstatus:not(:empty){padding:10px 20px;background:#080e13bd;border-radius:30px}
+#radio #rtime{font-size:13px;gap:8px;color:#fff;min-height:20px;justify-content:flex-end;margin-top:7px;font-variant-numeric:tabular-nums}
+#radio .rclose{border-radius:50%;width:42px}
+@media(max-width:960px){#radio .rfoot{align-items:flex-start;flex-direction:column}#radio .rname{max-width:95%}#radio .rcontrols{justify-content:flex-start;gap:8px}#radio .rgroup{gap:4px}.rlabel{font-size:16px}#radio .rsettings{gap:0}}
+@media(max-width:600px){#radioOpen{padding:0 12px}#shuffle{min-width:40px;width:40px}.tools{gap:6px}.rlabel{flex-wrap:wrap;gap:6px}#rsize{display:none}#radio .rtransport{padding:3px}#radio .rcontrols{justify-content:space-between;width:100%}#radio #rplay{height:40px;width:40px}#radio button{min-width:32px;padding:0 7px}#radio .rsettings button{padding:0 6px}#radio .rsettings{padding:1px}#radio .rfoot{gap:12px}#rprogress{margin-top:16px}#radioInfo{max-height:32vh}#radio .rname{max-width:100%}#radio #rexplore{font-size:13px}#radio .rtop{gap:4px}}
+@media(max-height:500px){#radio .rfoot{flex-direction:row;align-items:end}#rtitle{font-size:18px}#radio .rname{max-width:40%}#radio .rcontrols{justify-content:flex-end}#radioInfo{position:absolute;top:20%;max-height:40%}}
+@media(prefers-reduced-motion:reduce){#radioScene,#radio .radioUI{transition-duration:.15s}}

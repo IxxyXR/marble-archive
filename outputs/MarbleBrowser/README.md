@@ -1,0 +1,33 @@
+# Marble Archive
+
+Double-click **Open Marble.cmd** on this PC. The launcher reuses the server at http://127.0.0.1:8765/ or starts it in the background. The server listens only on this computer. The archive workers are independent.
+
+1. The default view shows downloaded worlds. Choose **All worlds** to include catalogue entries awaiting downloads. Each decorative landscape labelled Placeholder stands in for a missing thumbnail. Thumbnails appear as the downloader records them.
+2. Use / for search. Filters includes optional prompt search, which loads a larger local search index. Single image and Panorama are separate categories. Saved worlds use browser local storage, tied to this address and browser profile.
+3. Click a world to render the full SPZ. Drag to look, scroll to travel, use WASD to move and Q/E to descend or ascend. Shift increases speed. Arrow keys switch worlds. Escape closes the viewer. The reset button returns to the origin. Local links only work on a computer serving the same archive.
+4. The server reads recent.db and downloads.sqlite on E:\MarbleArchive in read-only mode. It refreshes its index about every 90 seconds. Reload the page to see changes while scrolling or using prompt search. No online connection is needed for local files. The app expects the archive's UUID directory layout and matching volume letters.
+5. For a foreground server use `python browser.py --root E:\MarbleArchive --port 8765` in this folder. Stop a foreground server with Ctrl+C.
+
+## Building a static web copy
+
+1. Prepare a UTF-8 CSV with headers `id,spz,webp` and one public world UUID per row. Give each file's final HTTPS URL or a relative media path. Leave webp empty for placeholders. Leave spz empty to include only the catalogue entry. Use URLs ending in .spz and configure cross-origin access for the web app. Only include work and metadata cleared for publication.
+2. Run `python browser.py --export web-copy --manifest links.csv` with a new destination folder. The exporter writes the viewer and selected catalogue records only. It references existing media. It copies no SPZ or thumbnail files, never uploads, and excludes local paths and raw input URLs from metadata. Review titles, creators and prompts before sharing.
+3. Test with `python -m http.server 8766 --bind 127.0.0.1 --directory web-copy` and visit http://127.0.0.1:8766/. Serve the folder over HTTP(S) with JavaScript MIME types for .mjs. A browser cannot run it by double-clicking index.html. Actual Archive.org permissions, URLs and cross-origin responses have not been tested.
+
+## Renderer
+
+PlayCanvas 2.24.4 is bundled with its MIT license in site/. The adapted SPZ parser reads v2 three-byte rotations directly in the WebGL2 shader. The view uses a half-turn around X to align Marble coordinates and starts at the origin. No camera metadata is inferred. Tested with v2 files in desktop Chrome. The viewer needs WebGL2 and sufficient GPU memory for one full-resolution scene. SPZ v4 would require a separate Zstandard decoder.
+
+
+## Creator links
+
+Use http://127.0.0.1:8765/?creator=andybak for an exact creator filter. The gallery and downloader use the archive databases and files on the archive drives.
+
+## World Radio
+
+1. Set any gallery filters first, or start from Saved. **Radio** shuffles all playable results across all pages, skipping metadata-only entries. It takes a snapshot of the selection, so leave and reopen Radio to pick up more downloads. One result stays on screen.
+2. **Space** toggles playback. **Left / Right** navigate through the shuffled order. Choose 12, 20, 30 or 60 seconds per world. The default is 12 seconds. Playback holds when the tab is hidden or the information panel is open.
+3. Drag to look, use WASD and Q/E to move, or scroll to travel. Automatic movement eases back in after five idle seconds. **M** toggles it. The initial default respects the browser's reduced-motion setting. Travel is estimated from sampled splat positions and may still cross geometry.
+4. **F** saves or unsaves the scene. **I** toggles its details. **Explore world** exits playback and opens the normal viewer at its starting viewpoint. Escape returns to the gallery. The full-screen button is optional.
+5. The music button plays a local audio file on a loop. Select it again to remove the track. Audio stays on your device and is released on exit. Playback is silent by default.
+6. The player preloads one SPZ in CPU memory while PlayCanvas renders the current scene. It fades through black, releases the old scene, then uploads the next one. Slow storage, decoding, GPU uploads or sorting may extend transitions. A failed file is skipped for this session. Five consecutive failures pause playback.
