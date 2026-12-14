@@ -51,6 +51,8 @@ def refresh():
                     PROMPTS[group[0][0]]=gzip.compress(json.dumps(prompts,ensure_ascii=False).encode(),compresslevel=1)
                     last=group[-1][0]
             paths={}
+            for row in rows.values():
+                row[10:]=[0]  # Reset local derivatives on every index refresh.
             with connect('downloads.sqlite') as db:
                 for table,ext in [('downloads','spz'),('thumbs','webp')]:
                     for uid,p,size in db.execute(f'select id,path,bytes from {table} where path is not null').fetchall():
@@ -66,6 +68,21 @@ def refresh():
                 if uid in rows and rows[uid][7] and path.is_file() and not path.is_symlink():
                     rows[uid][10]=path.stat().st_size
                     paths[path.name]=path
+            for folder in (SITE.parent/'derived').glob('*.sog'):
+                uid=folder.stem
+                if uid not in rows or not rows[uid][7] or not folder.is_dir() or folder.is_symlink():
+                    continue
+                index=folder/'lod-meta.json'
+                if not index.is_file() or index.is_symlink():continue
+                bundle={f'{folder.name}/lod-meta.json':index}
+                for chunk in folder.iterdir():
+                    if not re.fullmatch(r'[0-9]+_[0-9]+',chunk.name) or not chunk.is_dir() or chunk.is_symlink():
+                        continue
+                    for path in chunk.iterdir():
+                        if (path.name=='meta.json' or path.suffix=='.webp') and path.is_file() and not path.is_symlink():
+                            bundle[f'{folder.name}/{chunk.name}/{path.name}']=path
+                rows[uid].append(sum(path.stat().st_size for path in bundle.values()))
+                paths.update(bundle)
             FILES=paths
             INDEX=pack(list(rows.values()),True)
             time.sleep(90)
@@ -158,7 +175,8 @@ class Handler(BaseHTTPRequestHandler):
                 with p.open('rb') as f:
                     self.send_response(200)
                     self.send_header('Content-Length',str(os.fstat(f.fileno()).st_size))
-                    self.send_header('Content-Type','image/webp' if p.suffix=='.webp' else 'application/octet-stream')
+                    mime={'.webp':'image/webp','.json':'application/json'}.get(p.suffix,'application/octet-stream')
+                    self.send_header('Content-Type',mime)
                     self.send_header('Cache-Control','private, max-age=86400')
                     self.end_headers()
                     shutil.copyfileobj(f,self.wfile,256*1024)

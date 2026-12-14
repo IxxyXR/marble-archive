@@ -4,7 +4,8 @@ import {SpzParser} from './spz.mjs'
 
 import {meter} from './meter.js'
 
-export function mount(container,url,reset,status){
+export function mount(container,url,reset,status,mode){
+ const streamed=mode==='sog'
  const canvas=document.createElement('canvas')
  container.append(canvas)
  const app=new pc.Application(canvas,{graphicsDeviceOptions:{antialias:false,alpha:false}})
@@ -17,7 +18,12 @@ export function mount(container,url,reset,status){
  const keys=new Set(),controller=new AbortController()
  let yaw=0,pitch=0,drag,dead=false
  function start(){camera.setPosition(0,0,0);yaw=pitch=0;camera.setEulerAngles(0,0,0);keys.clear()}
- const vr=connectVR(app,camera,document.getElementById('worldVR'),{resize:size,reset:start})
+ const initialBudget=app.scene.gsplat.splatBudget
+ const vr=connectVR(app,camera,document.getElementById('worldVR'),{resize:size,reset:start,
+  changed(immersive){
+   if(streamed)app.scene.gsplat.splatBudget=immersive?500000:initialBudget
+  }
+ })
  start();reset.onclick=()=>{if(!vr.active())start()}
  function on(node,key,fn){node.addEventListener(key,fn,{signal:controller.signal})}
  on(window,'keydown',e=>{if(!e.metaKey&&!e.ctrlKey)keys.add(e.code)})
@@ -43,9 +49,9 @@ export function mount(container,url,reset,status){
   camera.translate(0,axis('KeyE','KeyQ')*v,0)
  })
  app.loader.getHandler('gsplat').addParser(new SpzParser(app))
- const asset=new pc.Asset('world','gsplat',{url,filename:'world.spz'})
+ const asset=new pc.Asset('world','gsplat',{url,filename:streamed?'lod-meta.json':'world.spz'})
  app.assets.add(asset)
- asset.on('error',err=>{if(!dead)status('Could not open SPZ · '+String(err).slice(0,160))})
+ asset.on('error',err=>{if(!dead)status('Could not open scene · '+String(err).slice(0,160))})
  asset.ready(()=>{
   if(dead)return
   const entity=new pc.Entity('Marble')

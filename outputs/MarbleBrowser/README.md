@@ -63,3 +63,20 @@ Add `diagnose=1` to the query string to see the two checks and log the result in
 For a local world with an archived SPZ, use Spark 2.4.0's `build-lod --quality --rad` on a working copy of the full file. Put the finished, single-file RAD in `derived/<world-id>.rad` beside the `site` directory. Any such file for a downloaded world will be served to gallery visitors. Keep derivatives out of Git.
 
 After the next index refresh, **Spark · Prebuilt LOD** appears for that world. Link directly with `?renderer=rad#<world-id>`. The viewer downloads the entire RAD before rendering, with no runtime hierarchy build or network paging. View-dependent detail selection still runs on the device.
+
+## PlayCanvas Streamed SOG
+
+Place the complete output directory at `derived/<world-id>.sog/` beside the `site` directory. It should contain `lod-meta.json` and numbered chunk directories such as `0_0/` with metadata and WebP textures. Only add completed bundles. On the next index refresh, the world gains **PlayCanvas · Streamed SOG** and a direct link using `?renderer=sog#<world-id>`. The server makes these assets available to gallery visitors. World Radio and the static export are unchanged.
+
+The viewer requests a 500,000-splat target during VR for comparison with Spark on Quest. PlayCanvas selects whole regions and may render more or fewer splats. It restores the engine's original budget on exit. The info panel gives the total bundle size. The browser downloads chunks as needed, so transfer size varies with the viewpoint and browser cache.
+
+The 4.32-million-splat cabin test used splat-transform 3.13.1. In a scratch directory with the original SPZ and an empty `sog` directory, run the following commands. Adjust counts for a different world. Level zero keeps the source count. Lower levels halve the preceding count using adaptive decimation.
+
+```sh
+splat-transform cabin.spz level0.ply
+splat-transform cabin.spz --decimate-adaptive 2160000 level1.ply
+splat-transform level1.ply --decimate-adaptive 1080000 level2.ply
+splat-transform level2.ply --decimate-adaptive 540000 level3.ply
+splat-transform level3.ply --decimate-adaptive 270000 level4.ply
+splat-transform --gpu cpu level0.ply -l 0 level1.ply -l 1 level2.ply -l 2 level3.ply -l 3 level4.ply -l 4 sog/lod-meta.json
+```
