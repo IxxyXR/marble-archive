@@ -1,0 +1,134 @@
+import ctypes as ct,sqlite3,json,time,hashlib,shutil,gzip,struct,uuid,threading,concurrent.futures as cf,os
+from pathlib import Path
+from preserve import detail
+from urllib.request import urlopen,Request
+from urllib.error import HTTPError
+from urllib.parse import urlsplit
+from datetime import datetime,timezone
+from drive_config import vols
+def drive(k):
+ p=Path(f'{k}:/')
+ serial=ct.c_uint()
+ if not ct.windll.kernel32.GetVolumeInformationW(str(p),None,0,ct.byref(serial),None,None,None,0) or f'{serial.value:08X}'!=vols[k]:raise RuntimeError(f'Drive {k} absent or changed')
+ return p/'MarbleArchive'
+home=drive('E')
+home.mkdir(exist_ok=True)
+import msvcrt
+lock=(home/'archive.lock').open('a+b')
+msvcrt.locking(lock.fileno(),msvcrt.LK_NBLCK,1)
+src=sqlite3.connect((home/'recent.db').as_uri()+'?mode=ro',uri=True,timeout=30)
+db=sqlite3.connect(home/'downloads.sqlite')
+db.execute('create table if not exists downloads(id text primary key,path text,bytes integer,sha256 text,points integer,error text,retry real)')
+from thumb_queue import setup,choose,thumbnail,DeferText
+setup(db)
+guard=threading.Lock()
+reserved={k:0 for k in vols}
+after=0
+def stop():return (home/'PAUSE').exists() or (Path('work/pause-downloads').exists() or Path('work/pause-archive-only').exists())
+def now():return datetime.now(timezone.utc).isoformat(timespec='seconds')
+def retrieve(id,line,mode):
+ global after
+ if mode.endswith('-thumbs'):return thumbnail(id,line,drive,vols)
+ assert str(uuid.UUID(id))==id
+ with guard:
+  for k in vols:
+   folder=drive(k)/'splats'/id[:2]
+   file=folder/f'{id}.spz'
+   if file.exists() and file.with_suffix('.json').exists():
+    m=json.loads(file.with_suffix('.json').read_text(encoding='utf8'))
+    if file.stat().st_size==m['bytes']:return str(file),m['bytes'],m['sha256'],m['points']
+  if stop():raise InterruptedError()
+  time.sleep(max(0,after-time.time()))
+  after=time.time()+2
+ try:
+  with urlopen(Request(f'https://api.worldlabs.ai/api/v1/worlds/{id}',headers={'Origin':'https://marble.worldlabs.ai'}),timeout=45) as r:d=detail(home,id,r.read())
+  if d.get('id')!=id or (d.get('permission') or {}).get('public') is not True:raise ValueError('not public')
+  prompt=(d.get('generation_input') or {}).get('prompt') or {}
+  if mode in ('priority','unclassified') and isinstance(prompt,dict) and prompt.get('type')=='text':
+   raise DeferText((d.get('generation_output') or {}).get('mpi_url'))
+  url=((d.get('generation_output') or {}).get('spz_urls') or {}).get('full_res') or ''
+  parsed=urlsplit(url)
+  if parsed.scheme!='https' or parsed.hostname!='cdn.marble.worldlabs.ai' or not parsed.path.endswith('.spz'):raise ValueError('no public full_res SPZ')
+  with urlopen(url,timeout=90) as r:
+   length=int(r.headers['Content-Length'])
+   if r.status!=200 or length<=0:raise ValueError('invalid length')
+   with guard:
+    for k in vols:
+     root=drive(k)
+     if shutil.disk_usage(root.parent).free-reserved[k]>=10_000_000_000+length+1_000_000:
+      folder=root/'splats'/id[:2]
+      folder.mkdir(exist_ok=True,parents=True)
+      file=folder/f'{id}.spz'
+      reserved[k]+=length
+      break
+    else:raise RuntimeError('Data drives full')
+   try:
+    temp=file.with_suffix('.part')
+    digest=hashlib.sha256()
+    with temp.open('wb') as f:
+     while block:=r.read(512*1024):
+      if f.tell()+len(block)>length:raise ValueError('overrun')
+      digest.update(block)
+      f.write(block)
+     if f.tell()!=length:raise ValueError('short response')
+    with gzip.open(temp) as g:
+     magic,version,points=struct.unpack('<4sII',g.read(12))
+     if magic!=b'NGSP' or points<1:raise ValueError('bad SPZ')
+     while g.read(1048576):pass
+    m=dict(json.loads(line),marble_detail=d,full_res=url,bytes=length,sha256=digest.hexdigest(),points=points,downloaded=now())
+    file.with_suffix('.json').write_text(json.dumps(m,ensure_ascii=False),encoding='utf8')
+    temp.replace(file)
+    return str(file),length,digest.hexdigest(),points
+   finally:
+    with guard:reserved[k]-=length
+ except HTTPError as e:
+  if e.code==429:
+   with guard:after=max(after,time.time()+max(90,int(e.headers.get('Retry-After','0'))))
+  raise
+def status(state):
+ n,b,errs=db.execute('select count(path),coalesce(sum(bytes),0),count(error) from downloads').fetchone()
+ msg=f'{now()}  {state}\n{n:,} checked SPZs, {b/1e9:.3f} GB, {errs:,} outstanding errors.\n'
+ for k,count,size in db.execute('select substr(path,1,1),count(*),sum(bytes) from downloads where path is not null group by 1'):
+  msg+=f'{k} drive: {count:,} files, {size/1e9:.3f} GB\n'
+ tc,tb,te=db.execute('select count(path),coalesce(sum(bytes),0),count(error) from thumbs').fetchone()
+ msg+=f'{tc:,} WebP thumbnails, {tb/1e6:.2f} MB, {te:,} outstanding thumbnail errors.\n'
+ msg+='Create E:\\MarbleArchive\\PAUSE to stop after current downloads.\n'
+ (home/'status.txt').write_text(msg)
+ Path('outputs/Download-status.txt').write_text(msg)
+failures=0
+with cf.ThreadPoolExecutor(2) as pool:
+ while not stop():
+  mode,batch=choose(src,db)
+  table='thumbs' if mode.endswith('-thumbs') else 'downloads'
+  if batch:print(now(),mode,len(batch),flush=True)
+  if not batch:
+   if not src.execute('select token from pages order by page desc limit 1').fetchone()[0]:break
+   status('Waiting for catalogue')
+   time.sleep(30)
+   continue
+  for j in range(0,len(batch),2):
+   if stop():break
+   jobs=[(id,pool.submit(retrieve,id,line,mode)) for id,line in batch[j:j+2]]
+   for id,task in jobs:
+    try:
+     results=(*task.result(),None,None)
+     failures=0
+    except DeferText as e:
+     with db:db.execute('insert or replace into deferred_text values(?,?)',(id,e.args[0]))
+     continue
+    except RuntimeError as e:
+     status(str(e))
+     raise
+    except Exception as e:
+     if mode.endswith('-thumbs') and isinstance(e,HTTPError) and e.code==429:time.sleep(max(90,int(e.headers.get('Retry-After','0'))))
+     failures+=1
+     error=f'{type(e).__name__} {str(e)[:80]}'
+     print(now(),id,error,flush=True)
+     results=(None,None,None,None,error,time.time()+3600)
+    with db:db.execute(f'insert or replace into {table} values(?,?,?,?,?,?,?)',(id,*results))
+   status(f'Running ({mode})')
+   if failures>=8:
+    status('Repeated failures, backing off for 10 minutes')
+    time.sleep(600)
+    failures=0
+status('Paused' if stop() else 'End of catalogue, see outstanding errors')
