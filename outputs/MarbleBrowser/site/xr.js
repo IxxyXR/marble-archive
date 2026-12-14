@@ -20,11 +20,17 @@ export function connectVR(app,camera,button,{resize,select,step,reset,changed}={
  function entered(){
   if(closed){xr.end();return}
   starting=false;immersive=true;available()
+  app.scene.gsplat.radialSorting=true
+  const layer=xr.session.renderState.baseLayer
+  if(layer?.fixedFoveation!=null){
+   try{layer.fixedFoveation=.3}catch{}
+  }
   changed?.(true)
  }
  function ended(){
   starting=false;immersive=false
   if(closed)return
+  app.scene.gsplat.radialSorting=false
   camera.setLocalPosition(0,0,0);camera.setLocalEulerAngles(0,0,0)
   reset?.()
   if(overlay)overlay.enabled=false
