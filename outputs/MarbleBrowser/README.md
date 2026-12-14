@@ -68,7 +68,13 @@ After the next index refresh, **Spark · Streamed RAD** appears for that world. 
 
 Place the complete output directory at `derived/<world-id>.sog/` beside the `site` directory. It should contain `lod-meta.json` and numbered chunk directories such as `0_0/` with metadata and WebP textures. Only add completed bundles. On the next index refresh, the world gains **PlayCanvas · Streamed SOG** and a direct link using `?renderer=sog#<world-id>`. The server makes these assets available to gallery visitors. World Radio and the static export are unchanged.
 
-The viewer requests a 500,000-splat target during VR for comparison with Spark on Quest. PlayCanvas selects whole regions and may render more or fewer splats. It restores the engine's original budget on exit. The info panel gives the total bundle size. The browser downloads chunks as needed, so transfer size varies with the viewpoint and browser cache.
+Use the home-page cabin buttons to compare **19 regions** with **128 regions**. Both have the same five source levels. The SOG controls persist across scene changes until you refresh the page.
+
+1. **Budget** starts at 500k. Press **A** on the right Quest controller in VR to cycle 500k → 1M → 2M → 500k. A temporary label shows the selected target. PlayCanvas selects whole regions and may render more or fewer splats. Changing budget resets the VR frame-rate average. Wait several seconds before exiting to see the latest result.
+2. **Turn** sets the rotation threshold for re-evaluating detail. Compare the engine default of 90° with 15°.
+3. **Behind** adjusts the distance penalty for regions behind the viewer. The engine default is 1.5×. Try 3× to prioritise the front more strongly or 1× to disable this weighting. At 1×, rotation alone does not trigger a new selection.
+
+The extra settings are experimental comparisons. Change one at a time. The info panel gives the total bundle size. The browser downloads chunks as needed, so transfer size varies with the viewpoint and browser cache.
 
 The 4.32-million-splat cabin test used splat-transform 3.13.1. In a scratch directory with the original SPZ and an empty `sog` directory, run the following commands. Adjust counts for a different world. Level zero keeps the source count. Lower levels halve the preceding count using adaptive decimation.
 
@@ -80,3 +86,5 @@ splat-transform level2.ply --decimate-adaptive 540000 level3.ply
 splat-transform level3.ply --decimate-adaptive 270000 level4.ply
 splat-transform --gpu cpu level0.ply -l 0 level1.ply -l 1 level2.ply -l 2 level3.ply -l 3 level4.ply -l 4 sog/lod-meta.json
 ```
+
+For the finer version, reuse the same PLY levels and add `--lod-chunk-count 64 --lod-file-count 512` to the final command, with a separate output folder. Place it at `derived/<world-id>.fine.sog/` and use `?renderer=fine#<world-id>`. The cabin's 128 spatial regions are packed into 19 chunk filesets.

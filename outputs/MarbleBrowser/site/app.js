@@ -194,15 +194,18 @@ const radOption=new Option('Spark · Streamed RAD','rad')
 engine.add(radOption)
 const sogOption=new Option('PlayCanvas · Streamed SOG','sog')
 engine.add(sogOption)
+const fineOption=new Option('PlayCanvas · Fine SOG','fine')
+engine.add(fineOption)
 const requested=new URLSearchParams(location.search).get('renderer')
-if(['pc','lod','spark','rad','sog'].includes(requested))engine.value=requested
+if(['pc','lod','spark','rad','sog','fine'].includes(requested))engine.value=requested
 engine.onchange=()=>{syncURL(false);if(current)openWorld(current)}
 function showComparison(){
  const scene=local&&rows.find(r=>r[0]==='c5b843eb-23f7-4bd6-8a11-30f8fca7fefd'&&r[10]&&r[11])
  $('lodTest').hidden=!scene
  if(!scene)return
  $('lodTitle').textContent=scene[1]
- for(const [id,option] of [['trySog',sogOption],['tryRad',radOption]]){
+ $('tryFine').hidden=!scene[12]
+ for(const [id,option] of [['trySog',sogOption],['tryFine',fineOption],['tryRad',radOption]]){
   $(id).onclick=()=>{
    option.disabled=option.hidden=false
    engine.value=option.value
@@ -217,8 +220,11 @@ function openWorld(r){
  current=r;const ticket=++epoch,info=$('info'),stage=$('scene')
  radOption.hidden=radOption.disabled=!(local&&r[10])
  sogOption.hidden=sogOption.disabled=!(local&&r[11])
+ fineOption.hidden=fineOption.disabled=!(local&&r[12])
  if(engine.selectedOptions[0]?.disabled){engine.value='lod';syncURL(false)}
  const mode=engine.value
+ const streamed=mode==='sog'||mode==='fine'
+ $('sogControls').hidden=!streamed
  if(!$('world').open)$('world').showModal()
  history.replaceState(null,'','#'+r[0])
  const i=filtered.indexOf(r)
@@ -240,7 +246,7 @@ function openWorld(r){
  fetch('data/'+r[0]+'.json').then(x=>x.json()).then(d=>{
   if(ticket!==epoch)return
   if(ready(r)){
-   const sourceLabel=mode==='sog'?'SOG bundle · '+bytes(r[11]):mode==='rad'?'RAD file · '+bytes(r[10]):'Full SPZ'
+   const sourceLabel=streamed?'SOG bundle · '+bytes(r[mode==='fine'?12:11]):mode==='rad'?'RAD file · '+bytes(r[10]):'Full SPZ'
    dl.append(el('dt','Viewer source'),el('dd',sourceLabel))
    reportSelection(d,dl,local,diagnose)
   }
@@ -257,10 +263,11 @@ function openWorld(r){
  info.parentNode.scrollTop=0
  $('state').textContent=ready(r)?'Loading 3D world…':'Metadata only · No SPZ available'
  if(!ready(r)){if(r[8]){const im=el('img');im.src=media(r,1);stage.append(im)}return}
- const source=mode==='sog'?'media/'+r[0]+'.sog/lod-meta.json':mode==='rad'?'media/'+r[0]+'.rad':media(r,0)
- if(mode==='sog')$('state').textContent='Loading Streamed SOG…'
+ const suffix=mode==='fine'?'.fine.sog':'.sog'
+ const source=streamed?'media/'+r[0]+suffix+'/lod-meta.json':mode==='rad'?'media/'+r[0]+'.rad':media(r,0)
+ if(streamed)$('state').textContent='Loading Streamed SOG…'
  if(mode==='rad')$('state').textContent='Streaming RAD…'
- import(mode==='pc'||mode==='sog'?'./view.js':'./spark-view.js').then(({mount})=>{
+ import(mode==='pc'||streamed?'./view.js':'./spark-view.js').then(({mount})=>{
   if(ticket===epoch)dispose=mount(stage,source,$('reset'),msg=>{if(ticket===epoch){$('state').textContent=msg;$('playbar').hidden=!!msg}},mode)
  }).catch(e=>{if(ticket===epoch)$('state').textContent='Viewer unavailable · '+e.message})
 }

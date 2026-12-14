@@ -16,3 +16,7 @@ dialog{width:min(94vw,1600px);height:86vh;border:0;border-radius:18px;padding:0;
 #lodTest button{min-height:52px;padding:12px 20px;background:#fff;color:#075f50;border:1px solid #87bdb0;border-radius:11px;font-size:16px;font-weight:600}
 #lodTest button:hover,#lodTest button:focus-visible{background:#075f50;color:white}
 @media(max-width:840px){#lodTest>div{flex-basis:100%}#lodTest button{flex:1 1 230px}}
+#sogControls:not([hidden]){display:flex;align-items:center;flex-wrap:wrap;gap:8px;background:#071013e8;color:white;padding:5px 10px;border-radius:10px;font:13px system-ui}
+#sogControls select{border:1px solid #ffffff60;background:#193634;color:white;padding:8px;border-radius:7px;cursor:pointer}
+#sogControls span{color:#adf5dc}
+@media(max-width:780px){#sogControls span{display:none}#sogControls:not([hidden]){gap:4px;font-size:11px;padding:4px}#sogControls select{padding:4px}}

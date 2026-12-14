@@ -4,7 +4,8 @@
 <main class="wrap">
 <section id="lodTest" hidden aria-label="Compare LOD renderers">
 <div><strong>Compare LOD in VR</strong><div id="lodTitle"></div></div>
-<button id="trySog">PlayCanvas · Streamed SOG</button>
+<button id="trySog">SOG · 19 regions</button>
+<button id="tryFine" hidden>SOG · 128 regions</button>
 <button id="tryRad">Spark · Streamed RAD</button>
 </section>
 <section class="intro"><div><h1>Worlds <span id="total"></span></h1><div id="stats">Reading the catalogue…</div></div>
@@ -15,7 +16,11 @@
 <div hidden id="extra"><label><input type="checkbox" id="prompts"> <span id="scope">Include prompts in search</span></label><label>Model <select id="model"><option value="">All models</option></select></label><label>From <input id="from" type="date"></label><label>To <input id="to" type="date"></label><label>Creator <input type="search" id="author" placeholder="Exact username"></label></div>
 <div id="pagesTop" class="pager" role="navigation" aria-label="Pages above results"></div><section id="cards"></section><div id="tail" role="status"></div><div id="pagesBottom" class="pager" role="navigation" aria-label="Pages below results"></div></main>
 <dialog id="world"><div class="sheet"><div id="stage"><div id="scene"></div>
-<div id="compare"><select id="engine" aria-label="World renderer"><option value="pc">PlayCanvas</option><option value="lod" selected>Spark · Auto LOD</option><option value="spark">Spark · Full</option></select><span id="rates"></span></div><div id="playbar"><button id="reset" title="Reset camera"><i data-i="reset"></i></button><span>Drag to look · WASD to move · Q/E down/up · Scroll to travel</span><button hidden class="glass enterVR" id="worldVR"><i data-i="vr"></i><span>Enter VR</span></button><span class="xrError" role="alert" hidden></span><button id="full" title="Full screen"><i data-i="full"></i></button></div><div id="state"></div></div>
+<div id="compare"><select id="engine" aria-label="World renderer"><option value="pc">PlayCanvas</option><option value="lod" selected>Spark · Auto LOD</option><option value="spark">Spark · Full</option></select><div id="sogControls" hidden>
+<label>Budget <select id="sogBudget"><option value="500000">500k</option><option value="1000000">1M</option><option value="2000000">2M</option></select></label>
+<label title="Reconsider LOD after turning this far">Turn <select id="sogAngle"><option>90°</option><option>15°</option></select></label>
+<label title="Distance multiplier for regions behind you">Behind <select id="sogBehind"><option>1.5×</option><option>3×</option><option>1×</option></select></label>
+<span>VR · A cycles budget</span></div><span id="rates"></span></div><div id="playbar"><button id="reset" title="Reset camera"><i data-i="reset"></i></button><span>Drag to look · WASD to move · Q/E down/up · Scroll to travel</span><button hidden class="glass enterVR" id="worldVR"><i data-i="vr"></i><span>Enter VR</span></button><span class="xrError" role="alert" hidden></span><button id="full" title="Full screen"><i data-i="full"></i></button></div><div id="state"></div></div>
 <aside><div class="actions"><button id="prev" title="Previous world">←</button><button id="next" title="Next world">→</button><span></span><button id="save" title="Save"><i data-i="heart"></i></button><button id="share" title="Copy link"><i data-i="link"></i></button><button id="close" title="Close"><i data-i="x"></i></button></div><div id="info"></div></aside></div></dialog>
 <dialog id="radio" aria-label="World Radio">
 <div id="radioScene"></div><div id="rstatus" role="status"></div>

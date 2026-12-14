@@ -3,9 +3,10 @@ import * as pc from './playcanvas.min.mjs'
 import {SpzParser} from './spz.mjs'
 
 import {meter} from './meter.js'
+import {sogControls} from './sog-controls.js'
 
 export function mount(container,url,reset,status,mode){
- const streamed=mode==='sog'
+ const streamed=mode==='sog'||mode==='fine'
  const canvas=document.createElement('canvas')
  container.append(canvas)
  const app=new pc.Application(canvas,{graphicsDeviceOptions:{antialias:false,alpha:false}})
@@ -18,12 +19,8 @@ export function mount(container,url,reset,status,mode){
  const keys=new Set(),controller=new AbortController()
  let yaw=0,pitch=0,drag,dead=false
  function start(){camera.setPosition(0,0,0);yaw=pitch=0;camera.setEulerAngles(0,0,0);keys.clear()}
- const initialBudget=app.scene.gsplat.splatBudget
- const vr=connectVR(app,camera,document.getElementById('worldVR'),{resize:size,reset:start,
-  changed(immersive){
-   if(streamed)app.scene.gsplat.splatBudget=immersive?500000:initialBudget
-  }
- })
+ const vr=connectVR(app,camera,document.getElementById('worldVR'),{resize:size,reset:start})
+ if(streamed)sogControls(app,camera,controller.signal)
  start();reset.onclick=()=>{if(!vr.active())start()}
  function on(node,key,fn){node.addEventListener(key,fn,{signal:controller.signal})}
  on(window,'keydown',e=>{if(!e.metaKey&&!e.ctrlKey)keys.add(e.code)})
@@ -42,7 +39,7 @@ export function mount(container,url,reset,status,mode){
  const axis=(plus,minus)=>Number(keys.has(plus))-Number(keys.has(minus))
  const tick=meter()
  app.on('update',dt=>{
-  if(asset.loaded)tick(app.xr.active)
+  if(asset.loaded)tick(app.xr.active,0,streamed?app.scene.gsplat.splatBudget:0)
   if(vr.active()||!keys.size)return
   const v=Math.min(dt,.08)*(keys.has('ShiftLeft')?4:1.1)
   camera.translateLocal(axis('KeyD','KeyA')*v,0,axis('KeyS','KeyW')*v)

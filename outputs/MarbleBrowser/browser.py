@@ -69,7 +69,7 @@ def refresh():
                     rows[uid][10]=path.stat().st_size
                     paths[path.name]=path
             for folder in (SITE.parent/'derived').glob('*.sog'):
-                uid=folder.stem
+                uid=folder.stem.removesuffix('.fine')
                 if uid not in rows or not rows[uid][7] or not folder.is_dir() or folder.is_symlink():
                     continue
                 index=folder/'lod-meta.json'
@@ -81,7 +81,8 @@ def refresh():
                     for path in chunk.iterdir():
                         if (path.name=='meta.json' or path.suffix=='.webp') and path.is_file() and not path.is_symlink():
                             bundle[f'{folder.name}/{chunk.name}/{path.name}']=path
-                rows[uid].append(sum(path.stat().st_size for path in bundle.values()))
+                if len(rows[uid])==11:rows[uid].extend([0,0])
+                rows[uid][12 if folder.stem.endswith('.fine') else 11]=sum(path.stat().st_size for path in bundle.values())
                 paths.update(bundle)
             FILES=paths
             INDEX=pack(list(rows.values()),True)
