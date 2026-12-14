@@ -36,7 +36,7 @@ Use http://127.0.0.1:8765/?creator=andybak for an exact creator filter. The gall
 
 1. Open a world or start World Radio in a browser that supports immersive VR. **Enter VR** appears when the browser reports support on localhost or HTTPS.
 2. For a USB-connected Quest with developer mode enabled and debugging authorized, run `adb reverse tcp:8765 tcp:8765` on the PC running the browser server. Open `http://localhost:8765/` in Quest Browser. This keeps the server on loopback. The headset renders the scene itself.
-3. Head tracking takes over at the starting viewpoint. Radio keeps its timer but suspends automatic camera movement. Use either trigger to pause or resume, the right grip for the next world and the left grip for the previous one. Use the headset's exit control to return to the page.
+3. Head tracking takes over at the starting viewpoint. Use the left thumbstick to move forward, backward or sideways relative to your gaze. Movement stays level and has no collision detection. Exit VR to reset your position. Radio keeps its timer but suspends automatic camera movement. Use either trigger to pause or resume, the right grip for the next world and the left grip for the previous one. Use the headset's exit control to return to the page.
 4. VR requests 80% of the recommended framebuffer dimensions. The full-resolution splats still need to fit in memory. Large worlds may load slowly or exceed a standalone headset's capacity.
 
 ## Comparing single-world renderers
@@ -49,7 +49,7 @@ The optional Spark bundle is loaded only for Spark views. To reproduce it, insta
 
 ```js
 export {SparkRenderer,SplatMesh} from '@sparkjsdev/spark'
-export {WebGLRenderer,PerspectiveCamera,Scene,Color} from 'three'
+export {WebGLRenderer,PerspectiveCamera,Scene,Color,Group} from 'three'
 ```
 
 ## Checking Marble's asset selection

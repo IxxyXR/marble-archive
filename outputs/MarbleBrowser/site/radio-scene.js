@@ -70,6 +70,7 @@ export function createScene(container,signal,frame,controls){
   resource?.destroy();resource=null
  }
  function install(data){
+  vr.resetWalk()
   release()
   distance=pathLength(data)
   resource=new GSplatSpzResource(app.graphicsDevice,data,{prepareCenters:true})

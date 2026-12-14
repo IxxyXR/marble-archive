@@ -1,11 +1,17 @@
 import * as pc from './playcanvas.min.mjs'
+import {createWalk} from './walk.js'
 
 // Each viewer owns its own button and session. Never request immersion until a user click.
 export function connectVR(app,camera,button,{resize,select,step,reset,changed}={}){
  const xr=app.xr,vr=pc.XRTYPE_VR
  const listeners=new AbortController()
  let starting=false,immersive=false,closed=false,overlay,material
- const hint=step?'Trigger: pause or play. Left grip: previous. Right grip: next.':'Move your head to look around.'
+ const hint='Left stick: move and strafe.'+(step?' Trigger: pause or play. Left grip: previous. Right grip: next.':'')
+ const rig=new pc.Entity('VR movement')
+ app.root.addChild(rig)
+ camera.reparent(rig)
+ const resetWalk=()=>rig.setLocalPosition(0,0,0)
+ const walk=createWalk((x,z)=>rig.translateLocal(x,0,z))
  const label=button.querySelector('span')
  const error=button.parentElement.querySelector('.xrError')
  const clearError=()=>{error.hidden=true;error.textContent=''}
@@ -31,6 +37,7 @@ export function connectVR(app,camera,button,{resize,select,step,reset,changed}={
   starting=false;immersive=false
   if(closed)return
   app.scene.gsplat.radialSorting=false
+  resetWalk()
   camera.setLocalPosition(0,0,0);camera.setLocalEulerAngles(0,0,0)
   reset?.()
   if(overlay)overlay.enabled=false
@@ -82,6 +89,7 @@ export function connectVR(app,camera,button,{resize,select,step,reset,changed}={
  available();clearError()
  button.addEventListener('click',click,{signal:listeners.signal})
  const subscriptions=[
+  app.on('update',dt=>{if(immersive)walk(xr.session,camera.getLocalRotation(),dt)}),
   xr.on('available:'+vr,available),xr.on('start',entered),xr.on('end',ended),
   xr.input.on('select',()=>{if(immersive)select?.()}),
   xr.input.on('squeeze',source=>{if(immersive)step?.(source.handedness==='left'?-1:1)})
@@ -94,5 +102,5 @@ export function connectVR(app,camera,button,{resize,select,step,reset,changed}={
   if(xr.active)xr.end()
   overlay?.destroy();material?.destroy()
  }
- return {active,close,fade,get hidden(){return immersive&&xr.session?.visibilityState!=='visible'}}
+ return {active,close,fade,resetWalk,get hidden(){return immersive&&xr.session?.visibilityState!=='visible'}}
 }

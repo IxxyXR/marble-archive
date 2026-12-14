@@ -1,4 +1,5 @@
-import {WebGLRenderer,Scene,PerspectiveCamera,Color,SparkRenderer,SplatMesh} from './spark.min.mjs'
+import {WebGLRenderer,Scene,Group,PerspectiveCamera,Color,SparkRenderer,SplatMesh} from './spark.min.mjs'
+import {createWalk} from './walk.js'
 import {meter} from './meter.js'
 
 export function mount(container,url,reset,status,mode){
@@ -7,12 +8,16 @@ export function mount(container,url,reset,status,mode){
  scene.background=new Color(0x0b1115)
  const spark=new SparkRenderer({renderer})
  scene.add(spark)
+ const rig=new Group()
+ rig.add(camera);scene.add(rig)
+ const walk=createWalk((x,z)=>{rig.position.x+=x;rig.position.z+=z})
  const controller=new AbortController(),{signal}=controller
  const on=(node,event,fn)=>node.addEventListener(event,fn,{signal})
  const tick=meter(),keys=new Set(),xr=renderer.xr,button=document.getElementById('worldVR')
  const label=button.querySelector('span'),error=button.parentElement.querySelector('.xrError')
  let mesh,drag,session,last=0,ready=false
  function home(){
+  rig.position.set(0,0,0)
   camera.position.set(0,0,0);camera.rotation.set(0,0,0,'YXZ')
   keys.clear();drag=null
  }
@@ -36,7 +41,7 @@ export function mount(container,url,reset,status,mode){
   button.disabled=false
   label.textContent=session?'Exit VR':'Enter VR'
   button.setAttribute('aria-label',label.textContent)
-  button.title=label.textContent
+  button.title='Left stick: move and strafe.'
  }
  button.hidden=true;error.hidden=true;showVR()
  navigator.xr?.isSessionSupported('immersive-vr').then(ok=>{
@@ -78,7 +83,9 @@ export function mount(container,url,reset,status,mode){
  const axis=(a,b)=>Number(keys.has(a))-Number(keys.has(b))
  renderer.setAnimationLoop(time=>{
   if(!ready||signal.aborted)return
-  const v=Math.max(0,Math.min(.08,(time-last)/1000))*(keys.has('ShiftLeft')?4:1.1)
+  const dt=Math.max(0,Math.min(.08,(time-last)/1000))
+  if(xr.isPresenting)walk(session,xr.getCamera().quaternion,dt)
+  const v=dt*(keys.has('ShiftLeft')?4:1.1)
   last=time
   if(!session&&keys.size){
    camera.translateX(axis('KeyD','KeyA')*v)
