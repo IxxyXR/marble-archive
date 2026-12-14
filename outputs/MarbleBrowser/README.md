@@ -51,3 +51,9 @@ The optional Spark bundle is loaded only for Spark views. To reproduce it, insta
 export {SparkRenderer,SplatMesh} from '@sparkjsdev/spark'
 export {WebGLRenderer,PerspectiveCamera,Scene,Color} from 'three'
 ```
+
+## Checking Marble's asset selection
+
+The world details panel shows the archive source and a prediction based on Marble's device and asset rules. A mobile identifier and touch support are both required for its mobile branch. A RAD file takes precedence. Otherwise the preview prefers 150k over 100k. The mobile target prefers 500k, while desktop prefers full resolution. The prediction uses saved metadata and does not contact Marble or change the file loaded.
+
+Add `diagnose=1` to the query string to see the two checks and log the result in the browser console. If the local server was launched with `--diagnostic-log PATH`, this link also reports the five categorical fields and the server records a UTC timestamp. Use a path outside the served site. The log accepts client-reported predictions, including simulated browsers. It cannot verify what a live Marble session fetched.

@@ -1,4 +1,6 @@
 import {artwork} from './art.js'
+import {reportSelection} from './selection.js'
+const diagnose=new URLSearchParams(location.search).get('diagnose')==='1'
 const $=id=>document.getElementById(id), el=(tag,txt,cls)=>{const d=document.createElement(tag);if(txt!=null)d.textContent=txt;if(cls)d.className=cls;return d}
 const paths={
  vr:'M2 7q0-2 2-2h16q2 0 2 2v9q0 2-2 2h-4l-3-4h-2l-3 4H4q-2 0-2-2ZM6 11h2m8 0h2',
@@ -49,6 +51,7 @@ function card(r){
 const pageCount=()=>Math.max(1,Math.ceil(filtered.length/limit))
 function syncURL(push=false){
  const q=new URLSearchParams()
+ if(diagnose)q.set('diagnose','1')
  if($('engine').value!=='lod')q.set('renderer',$('engine').value)
  for(const id of fields){
   const value=$(id).value
@@ -214,6 +217,10 @@ function openWorld(r){
  if(r[8])link('WebP',media(r,1),'webp')
  fetch('data/'+r[0]+'.json').then(x=>x.json()).then(d=>{
   if(ticket!==epoch)return
+  if(ready(r)){
+   dl.append(el('dt','Viewer source'),el('dd','Full SPZ'))
+   reportSelection(d,dl,local,diagnose)
+  }
   const p=d.text_prompt||d.marble_detail?.generation_input?.prompt?.text_prompt
   if(p)info.append(el('h4','Prompt'),el('p',p))
   const details=el('details');details.append(el('summary','View metadata'))

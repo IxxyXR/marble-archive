@@ -81,6 +81,39 @@ def detail(uid):
     return rec
 
 class Handler(BaseHTTPRequestHandler):
+    diagnostic_log=None
+    diagnostic_lock=threading.Lock()
+    last_report=0
+    def do_POST(self):
+        if (not self.diagnostic_log or self.path!='/diagnostics'
+                or self.headers.get('Host','').split(':')[0] not in ('127.0.0.1','localhost')):
+            return self.send_error(404)
+        if self.headers.get_content_type()!='application/json' or 'Transfer-Encoding' in self.headers:
+            return self.send_error(415)
+        try:
+            size=int(self.headers.get('Content-Length','0'))
+            if not 0<size<=128:return self.send_error(413)
+            self.connection.settimeout(3)
+            fields=json.loads(self.rfile.read(size))
+            allowed=[('touch','no-touch'),('mobile-UA','other-UA'),('mobile','desktop'),
+                     ('none','100k','150k'),('none','unknown','500k','3m','full_res','rad','ply')]
+            if (not isinstance(fields,list) or len(fields)!=len(allowed)
+                    or any(v not in choices for v,choices in zip(fields,allowed))):
+                return self.send_error(400)
+        except (ValueError,TimeoutError):
+            return self.send_error(400)
+        with self.diagnostic_lock:
+            if time.monotonic()-Handler.last_report<1:return self.send_error(429)
+            Handler.last_report=time.monotonic()
+            try:
+                with self.diagnostic_log.open('a',encoding='ascii') as log:
+                    if log.tell()>=65536:return self.send_error(507)
+                    log.write(f"{time.strftime('%Y-%m-%dT%H:%M:%SZ',time.gmtime())} {' '.join(fields)}\n")
+            except OSError:
+                return self.send_error(500)
+        self.send_response(204)
+        self.end_headers()
+
     def log_message(self,*args):pass
     def send(self,data,mime,compressed=False):
         self.send_response(200)
@@ -168,12 +201,14 @@ if __name__=='__main__':
     cli.add_argument('--root',type=Path,default=ROOT)
     cli.add_argument('--export',type=Path)
     cli.add_argument('--manifest',type=Path)
+    cli.add_argument('--diagnostic-log',type=Path,help='Optional local log of Marble selection predictions')
     args=cli.parse_args()
     ROOT=args.root.resolve()
     if args.export:
         if not args.manifest:cli.error('Supply --manifest links.csv')
         export(args.export,args.manifest)
     else:
+        Handler.diagnostic_log=args.diagnostic_log
         server=ThreadingHTTPServer(('127.0.0.1',args.port),Handler)
         threading.Thread(target=refresh,daemon=True).start()
         server.serve_forever()
