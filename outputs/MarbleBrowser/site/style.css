@@ -9,3 +9,10 @@ dialog{width:min(94vw,1600px);height:86vh;border:0;border-radius:18px;padding:0;
 #compare[hidden],#rates:empty{display:none}
 #engine,#rates{background:#071013da;color:white;border:1px solid #ffffff30;border-radius:9px;padding:8px;font:12px system-ui;font-variant-numeric:tabular-nums}
 #engine{cursor:pointer}
+#lodTest:not([hidden]){display:flex;align-items:center;flex-wrap:wrap;gap:12px;margin:22px 0 0;padding:16px 20px;background:#e5f3ee;border:1px solid #bedfd4;border-radius:16px}
+#lodTest>div{flex:1 1 205px}
+#lodTest strong{font-size:18px}
+#lodTitle{margin-top:3px;color:#405d55}
+#lodTest button{min-height:52px;padding:12px 20px;background:#fff;color:#075f50;border:1px solid #87bdb0;border-radius:11px;font-size:16px;font-weight:600}
+#lodTest button:hover,#lodTest button:focus-visible{background:#075f50;color:white}
+@media(max-width:840px){#lodTest>div{flex-basis:100%}#lodTest button{flex:1 1 230px}}

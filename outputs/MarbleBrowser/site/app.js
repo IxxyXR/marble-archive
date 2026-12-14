@@ -177,7 +177,7 @@ for(const k of ['all','saved'])$(k).onclick=()=>{saved=k==='saved';$('all').clas
 for(const k of ['grid','list'])$(k).onclick=()=>{$('cards').classList.toggle('rows',k==='list');$('list').classList.toggle('on',k==='list');$('grid').classList.toggle('on',k==='grid')}
 $('shuffle').onclick=()=>openWorld(filtered[Math.floor(Math.random()*filtered.length)])
 $('close').onclick=()=>$('world').close()
-$('world').onclose=()=>{epoch++;dispose?.();current=null;history.replaceState(null,'',location.pathname+location.search);if(saved)filter(true)}
+$('world').onclose=()=>{epoch++;dispose?.();dispose=null;current=null;history.replaceState(null,'',location.pathname+location.search);if(saved)filter(true)}
 $('save').onclick=()=>like(current)
 $('share').onclick=async()=>{try{await navigator.clipboard.writeText(location.href);$('share').textContent='✓';setTimeout(()=>$('share').replaceChildren(icon('link')),1200)}catch{prompt('World URL',location.href)}}
 $('full').onclick=()=>document.fullscreenElement?document.exitFullscreen():$('stage').requestFullscreen()
@@ -197,6 +197,20 @@ engine.add(sogOption)
 const requested=new URLSearchParams(location.search).get('renderer')
 if(['pc','lod','spark','rad','sog'].includes(requested))engine.value=requested
 engine.onchange=()=>{syncURL(false);if(current)openWorld(current)}
+function showComparison(){
+ const scene=local&&rows.find(r=>r[0]==='c5b843eb-23f7-4bd6-8a11-30f8fca7fefd'&&r[10]&&r[11])
+ $('lodTest').hidden=!scene
+ if(!scene)return
+ $('lodTitle').textContent=scene[1]
+ for(const [id,option] of [['trySog',sogOption],['tryRad',radOption]]){
+  $(id).onclick=()=>{
+   option.disabled=option.hidden=false
+   engine.value=option.value
+   syncURL(false)
+   openWorld(scene)
+  }
+ }
+}
 function openWorld(r){
  if(!r)return
  dispose?.();dispose=null
@@ -257,6 +271,7 @@ async function load(){
   const data=await response.json()
   if(readied&&($('radio').open||$('world').open||scrollY>100||$('prompts').checked))return
   rows=data.rows;local=data.local
+  showComparison()
   if(!readied&&!local){$('available').value='';$('available').options[0].text='Viewable'}
   $('source').lastChild.textContent=local?'Local archive':'Web archive'
   $('stats').textContent=fmt(rows.filter(ready).length)+(local?' downloaded':' viewable')+'  ·  '+fmt(rows.length)+' catalogued'

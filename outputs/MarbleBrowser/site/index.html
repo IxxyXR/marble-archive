@@ -2,6 +2,11 @@
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Marble Archive</title><link rel="stylesheet" href="style.css"><link rel="icon" href="icon.svg"><link rel="stylesheet" href="radio.css"></head>
 <body><header><div class="wrap top"><a class="brand" href="./"><img src="icon.svg" alt="">Marble Archive</a><nav><button id="all" class="active"><i data-i="grid"></i>Explore</button><button id="saved"><i data-i="heart"></i>Saved <small id="favcount"></small></button></nav><div id="source"><b></b><span>Connecting</span></div></div></header>
 <main class="wrap">
+<section id="lodTest" hidden aria-label="Compare LOD renderers">
+<div><strong>Compare LOD in VR</strong><div id="lodTitle"></div></div>
+<button id="trySog">PlayCanvas · Streamed SOG</button>
+<button id="tryRad">Spark · Prebuilt RAD</button>
+</section>
 <section class="intro"><div><h1>Worlds <span id="total"></span></h1><div id="stats">Reading the catalogue…</div></div>
 <div class="tools"><label class="search"><i data-i="search"></i><input type="search" id="query" aria-label="Search worlds" placeholder="Search by title or creator"><kbd>/</kbd></label><button id="shuffle" title="Random world" aria-label="Random world"><i data-i="shuffle"></i></button><button id="radioOpen" disabled class="primary" title="Play shuffled worlds from these results"><i data-i="radio"></i>Radio</button></div></section>
 <section class="filters"><div class="group"><label><i data-i="box"></i><select id="available" aria-label="Availability"><option value="yes">Downloaded</option><option value="">All worlds</option><option value="no">Metadata only</option></select></label><label><i data-i="image"></i><select id="type" aria-label="Input type"><option value="">All inputs</option><option value="image">Single image</option><option value="pano">Panorama</option><option value="multi-image">Multi-image</option><option value="video">Video</option><option value="text">Text only</option><option value="unknown">Unknown</option></select></label>
