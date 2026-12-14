@@ -88,3 +88,7 @@ splat-transform --gpu cpu level0.ply -l 0 level1.ply -l 1 level2.ply -l 2 level3
 ```
 
 For the finer version, reuse the same PLY levels and add `--lod-chunk-count 64 --lod-file-count 512` to the final command, with a separate output folder. Place it at `derived/<world-id>.fine.sog/` and use `?renderer=fine#<world-id>`. The cabin's 128 spatial regions are packed into 19 chunk filesets.
+
+## Native 500k comparison
+
+Place Marble's original 500k SPZ in `derived/<world-id>.500k.spz` next to the other comparison files. For a downloaded world, the local gallery offers **Spark · Native 500k SPZ** after indexing. Use `?renderer=500k#<world-id>` or the cabin's **Native 500k SPZ** home-page button. This mode renders the fixed asset in Spark with LOD disabled. The full SPZ remains the archival master.

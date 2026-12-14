@@ -84,6 +84,13 @@ def refresh():
                 if len(rows[uid])==11:rows[uid].extend([0,0])
                 rows[uid][12 if folder.stem.endswith('.fine') else 11]=sum(path.stat().st_size for path in bundle.values())
                 paths.update(bundle)
+            for path in (SITE.parent/'derived').glob('*.500k.spz'):
+                uid=path.name.removesuffix('.500k.spz')
+                if uid in rows and rows[uid][7] and path.is_file() and not path.is_symlink():
+                    row=rows[uid]
+                    row.extend([0]*(14-len(row)))
+                    row[13]=path.stat().st_size
+                    paths[path.name]=path
             FILES=paths
             INDEX=pack(list(rows.values()),True)
             time.sleep(90)

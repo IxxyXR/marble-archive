@@ -196,8 +196,10 @@ const sogOption=new Option('PlayCanvas · Streamed SOG','sog')
 engine.add(sogOption)
 const fineOption=new Option('PlayCanvas · Fine SOG','fine')
 engine.add(fineOption)
+const nativeOption=new Option('Spark · Native 500k SPZ','500k')
+engine.add(nativeOption)
 const requested=new URLSearchParams(location.search).get('renderer')
-if(['pc','lod','spark','rad','sog','fine'].includes(requested))engine.value=requested
+if(['pc','lod','spark','rad','sog','fine','500k'].includes(requested))engine.value=requested
 engine.onchange=()=>{syncURL(false);if(current)openWorld(current)}
 function showComparison(){
  const scene=local&&rows.find(r=>r[0]==='c5b843eb-23f7-4bd6-8a11-30f8fca7fefd'&&r[10]&&r[11])
@@ -205,7 +207,8 @@ function showComparison(){
  if(!scene)return
  $('lodTitle').textContent=scene[1]
  $('tryFine').hidden=!scene[12]
- for(const [id,option] of [['trySog',sogOption],['tryFine',fineOption],['tryRad',radOption]]){
+ $('tryNative').hidden=!scene[13]
+ for(const [id,option] of [['trySog',sogOption],['tryFine',fineOption],['tryRad',radOption],['tryNative',nativeOption]]){
   $(id).onclick=()=>{
    option.disabled=option.hidden=false
    engine.value=option.value
@@ -221,6 +224,7 @@ function openWorld(r){
  radOption.hidden=radOption.disabled=!(local&&r[10])
  sogOption.hidden=sogOption.disabled=!(local&&r[11])
  fineOption.hidden=fineOption.disabled=!(local&&r[12])
+ nativeOption.hidden=nativeOption.disabled=!(local&&r[13])
  if(engine.selectedOptions[0]?.disabled){engine.value='lod';syncURL(false)}
  const mode=engine.value
  const streamed=mode==='sog'||mode==='fine'
@@ -237,17 +241,18 @@ function openWorld(r){
   info.append(user)
  }
  const dl=el('dl')
- for(const [k,v] of [['Input',names[kind(r)]||r[3]],['Model',r[5]],['Created',r[6]],['Splats',r[9]?fmt(r[9]):''],['File size',bytes(r[7])]])if(v)dl.append(el('dt',k),el('dd',v))
+ for(const [k,v] of [['Input',names[kind(r)]||r[3]],['Model',r[5]],['Created',r[6]],[r[13]?'Full SPZ splats':'Splats',r[9]?fmt(r[9]):''],[r[13]?'Full SPZ size':'File size',bytes(r[7])]])if(v)dl.append(el('dt',k),el('dd',v))
  info.append(dl)
  function link(name,url,ext){const a=el('a',name+' ↓');a.href=url;a.download=r[0]+'.'+ext;info.append(a)}
- if(ready(r))link('SPZ',media(r,0),'spz')
+ if(ready(r))link(r[13]?'Full SPZ':'SPZ',media(r,0),'spz')
+ if(local&&r[13])link('500k SPZ','media/'+r[0]+'.500k.spz','500k.spz')
  link('JSON','data/'+r[0]+'.json','json')
  if(r[8])link('WebP',media(r,1),'webp')
  fetch('data/'+r[0]+'.json').then(x=>x.json()).then(d=>{
   if(ticket!==epoch)return
   if(ready(r)){
    const sourceLabel=streamed?'SOG bundle · '+bytes(r[mode==='fine'?12:11]):mode==='rad'?'RAD file · '+bytes(r[10]):'Full SPZ'
-   dl.append(el('dt','Viewer source'),el('dd',sourceLabel))
+   dl.append(el('dt','Viewer source'),el('dd',mode==='500k'?'Native 500k SPZ · '+bytes(r[13]):sourceLabel))
    reportSelection(d,dl,local,diagnose)
   }
   const p=d.text_prompt||d.marble_detail?.generation_input?.prompt?.text_prompt
@@ -264,7 +269,7 @@ function openWorld(r){
  $('state').textContent=ready(r)?'Loading 3D world…':'Metadata only · No SPZ available'
  if(!ready(r)){if(r[8]){const im=el('img');im.src=media(r,1);stage.append(im)}return}
  const suffix=mode==='fine'?'.fine.sog':'.sog'
- const source=streamed?'media/'+r[0]+suffix+'/lod-meta.json':mode==='rad'?'media/'+r[0]+'.rad':media(r,0)
+ const source=mode==='500k'?'media/'+r[0]+'.500k.spz':streamed?'media/'+r[0]+suffix+'/lod-meta.json':mode==='rad'?'media/'+r[0]+'.rad':media(r,0)
  if(streamed)$('state').textContent='Loading Streamed SOG…'
  if(mode==='rad')$('state').textContent='Streaming RAD…'
  import(mode==='pc'||streamed?'./view.js':'./spark-view.js').then(({mount})=>{
