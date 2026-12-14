@@ -45,6 +45,8 @@ export function createScene(container,signal,frame,controls){
  let dim=0
  function fadeTo(target,ms){
   if(!app.xr.active){dim=target;return new Promise(resolve=>setTimeout(resolve,ms))}
+  // Keep stereo transitions short while drawing full-resolution splats in both eyes.
+  ms=Math.min(ms,160)
   const start=performance.now(),from=dim
   return new Promise(resolve=>{
    function finish(){
