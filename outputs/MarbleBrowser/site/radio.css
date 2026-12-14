@@ -48,3 +48,9 @@
 @media(max-width:600px){#radioOpen{padding:0 12px}#shuffle{min-width:40px;width:40px}.tools{gap:6px}.rlabel{flex-wrap:wrap;gap:6px}#rsize{display:none}#radio .rtransport{padding:3px}#radio .rcontrols{justify-content:space-between;width:100%}#radio #rplay{height:40px;width:40px}#radio button{min-width:32px;padding:0 7px}#radio .rsettings button{padding:0 6px}#radio .rsettings{padding:1px}#radio .rfoot{gap:12px}#rprogress{margin-top:16px}#radioInfo{max-height:32vh}#radio .rname{max-width:100%}#radio #rexplore{font-size:13px}#radio .rtop{gap:4px}}
 @media(max-height:500px){#radio .rfoot{flex-direction:row;align-items:end}#rtitle{font-size:18px}#radio .rname{max-width:40%}#radio .rcontrols{justify-content:flex-end}#radioInfo{position:absolute;top:20%;max-height:40%}}
 @media(prefers-reduced-motion:reduce){#radioScene,#radio .radioUI{transition-duration:.15s}}
+#playbar .enterVR,#radio .enterVR{display:flex;align-items:center;gap:7px;white-space:nowrap}
+#playbar .enterVR span{display:inline;padding:0;background:transparent}
+#playbar .xrError,.xrError{position:absolute;top:110%;right:0;font-size:13px;background:#111d;color:white;border-radius:10px;padding:12px;max-width:min(340px,90vw)}
+#playbar .xrError{top:auto;bottom:110%;display:block}
+#radio .rtop .rgroup{position:relative}
+@media(max-width:660px){#radio .enterVR i{display:none}#radio:has(#radioVR:not([hidden])) .rlabel{font-size:0;gap:0}#radio:has(#radioVR:not([hidden])) #rfull{display:none}}

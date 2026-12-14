@@ -1,0 +1,92 @@
+import * as pc from './playcanvas.min.mjs'
+
+// Each viewer owns its own button and session. Never request immersion until a user click.
+export function connectVR(app,camera,button,{resize,select,step,reset,changed}={}){
+ const xr=app.xr,vr=pc.XRTYPE_VR
+ const listeners=new AbortController()
+ let starting=false,immersive=false,closed=false,overlay,material
+ const hint=step?'Trigger: pause or play. Left grip: previous. Right grip: next.':'Move your head to look around.'
+ const label=button.querySelector('span')
+ const error=button.parentElement.querySelector('.xrError')
+ const clearError=()=>{error.hidden=true;error.textContent=''}
+ const available=()=>{
+  button.hidden=closed||!window.isSecureContext||!xr?.isAvailable(vr)
+  button.disabled=starting
+  button.title=hint
+  button.setAttribute('aria-label',immersive?'Exit VR':'Enter VR')
+  label.textContent=starting?'Starting…':immersive?'Exit VR':'Enter VR'
+ }
+ const active=()=>starting||immersive
+ function entered(){
+  if(closed){xr.end();return}
+  starting=false;immersive=true;available()
+  changed?.(true)
+ }
+ function ended(){
+  starting=false;immersive=false
+  if(closed)return
+  camera.setLocalPosition(0,0,0);camera.setLocalEulerAngles(0,0,0)
+  reset?.()
+  if(overlay)overlay.enabled=false
+  available()
+  changed?.(false)
+  requestAnimationFrame(()=>{if(!closed)resize()})
+ }
+ function failed(reason){
+  if(!reason||closed)return
+  ended()
+  error.textContent='Could not start VR. '+reason.message
+  error.hidden=false
+ }
+ function click(){
+  clearError()
+  if(immersive){xr.end();return}
+  if(starting)return
+  starting=true;available()
+  try{
+   xr.start(camera.camera,vr,pc.XRSPACE_LOCAL,{
+    framebufferScaleFactor:.8,callback:failed
+   })
+  }catch(reason){failed(reason)}
+ }
+ function fade(opacity){
+  if(!immersive)return
+  // DOM opacity cannot darken an immersive framebuffer. Draw after the scene in both eyes.
+  if(!overlay){
+   const layer=new pc.Layer({name:'Radio blackout'})
+   app.scene.layers.push(layer)
+   camera.camera.layers=[...camera.camera.layers,layer.id]
+   overlay=new pc.Entity('Radio blackout')
+   material=new pc.StandardMaterial()
+   material.useLighting=false
+   material.diffuse.set(0,0,0)
+   material.emissive.set(0,0,0)
+   material.cull=pc.CULLFACE_NONE
+   material.depthTest=false;material.depthWrite=false
+   material.blendType=pc.BLEND_NORMAL
+   material.update()
+   overlay.addComponent('render',{type:'plane',layers:[layer.id],material})
+   overlay.setLocalPosition(0,0,-.12);overlay.setLocalEulerAngles(90,0,0)
+   overlay.setLocalScale(2,2,2);camera.addChild(overlay)
+  }
+  overlay.enabled=opacity>0
+  material.opacity=opacity
+  material.update()
+ }
+ available();clearError()
+ button.addEventListener('click',click,{signal:listeners.signal})
+ const subscriptions=[
+  xr.on('available:'+vr,available),xr.on('start',entered),xr.on('end',ended),
+  xr.input.on('select',()=>{if(immersive)select?.()}),
+  xr.input.on('squeeze',source=>{if(immersive)step?.(source.handedness==='left'?-1:1)})
+ ]
+ function close(){
+  closed=true
+  listeners.abort()
+  subscriptions.forEach(s=>s.off())
+  clearError();button.hidden=true
+  if(xr.active)xr.end()
+  overlay?.destroy();material?.destroy()
+ }
+ return {active,close,fade,get hidden(){return immersive&&xr.session?.visibilityState!=='visible'}}
+}

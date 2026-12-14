@@ -1,6 +1,7 @@
 import {artwork} from './art.js'
 const $=id=>document.getElementById(id), el=(tag,txt,cls)=>{const d=document.createElement(tag);if(txt!=null)d.textContent=txt;if(cls)d.className=cls;return d}
 const paths={
+ vr:'M2 7q0-2 2-2h16q2 0 2 2v9q0 2-2 2h-4l-3-4h-2l-3 4H4q-2 0-2-2ZM6 11h2m8 0h2',
  radio:'M9 9a4.3 4.3 0 0 0 0 6m6-6a4.3 4.3 0 0 1 0 6M6 6a8.5 8.5 0 0 0 0 12M18 6a8.5 8.5 0 0 1 0 12M3 3a13 13 0 0 0 0 18M21 3a13 13 0 0 1 0 18M12 11a1 1 0 1 1 0 2 1 1 0 0 1 0-2',
  previous:'M5 5v14M19 5 8 12l11 7z',next:'M19 5v14M5 5l11 7-11 7z',play:'M6 4l13 8-13 8z',pause:'M6 5h3v14H6zM15 5h3v14h-3z',
  info:'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M12 11v6M12 7v.4',motion:'M4 10c-7-6 6-9 14-6M20 14c7 6-6 9-14 6M4 6v4h4m12 8v-4h-4M14 12a2 2 0 1 1-4 0 2 2 0 0 1 4 0',music:'M8 17V5l12-2v12M8 17a3 3 0 1 1-6 0 3 3 0 1 1 6 0M20 15a3 3 0 1 1-6 0 3 3 0 1 1 6 0',

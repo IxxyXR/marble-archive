@@ -1,3 +1,4 @@
+import {connectVR} from './xr.js'
 import * as pc from './playcanvas.min.mjs'
 import {GSplatSpzResource,parseGzipPayload} from './spz.mjs'
 
@@ -25,7 +26,7 @@ function pathLength(data){
  return depths.length < 16 ? .18 : Math.min(1.15,depths[Math.floor(depths.length*.08)]*.5)
 }
 
-export function createScene(container,signal,frame){
+export function createScene(container,signal,frame,controls){
  const canvas=document.createElement('canvas')
  container.replaceChildren(canvas)
  const app=new pc.Application(canvas,{graphicsDeviceOptions:{alpha:false,antialias:false}})
@@ -33,11 +34,35 @@ export function createScene(container,signal,frame){
  const camera=new pc.Entity('Radio camera')
  camera.addComponent('camera',{nearClip:.015,farClip:1000,fov:72,clearColor:new pc.Color(.014,.022,.03)})
  app.root.addChild(camera)
- const resize=()=>{if(container.clientWidth)app.graphicsDevice.resizeCanvas(container.clientWidth,container.clientHeight)}
+ const resize=()=>{if(!app.xr.active&&container.clientWidth)app.graphicsDevice.resizeCanvas(container.clientWidth,container.clientHeight)}
  const observer=new ResizeObserver(resize)
  observer.observe(container);resize()
  const keys=new Set()
  let entity,resource,distance=0,yaw=0,pitch=0,drag,lastMove=-Infinity,phase=0,offset=0
+ const vr=connectVR(app,camera,document.getElementById('radioVR'),{
+  ...controls,resize,reset(){keys.clear();drag=null;dim=phase=offset=yaw=pitch=0;lastMove=-Infinity}
+ })
+ let dim=0
+ function fadeTo(target,ms){
+  if(!app.xr.active){dim=target;return new Promise(resolve=>setTimeout(resolve,ms))}
+  const start=performance.now(),from=dim
+  return new Promise(resolve=>{
+   function finish(){
+    app.off('update',tick)
+    signal.removeEventListener('abort',finish)
+    resolve()
+   }
+   function tick(){
+    const t=Math.min(1,(performance.now()-start)/ms)
+    if(signal.aborted||!app.xr.active){finish();return}
+    dim=from+(target-from)*t
+    vr.fade(dim)
+    if(t===1)finish()
+   }
+   app.on('update',tick)
+   signal.addEventListener('abort',finish,{once:true})
+  })
+ }
  function release(){
   entity?.destroy();entity=null
   resource?.destroy();resource=null
@@ -52,7 +77,7 @@ export function createScene(container,signal,frame){
   entity.addComponent('gsplat',{unified:true})
   entity.gsplat.resource=resource
   app.root.addChild(entity)
-  camera.setPosition(0,0,0);camera.setEulerAngles(0,0,0)
+  if(!vr.active()){camera.setPosition(0,0,0);camera.setEulerAngles(0,0,0)}
   yaw=pitch=phase=offset=0;drag=null;lastMove=-Infinity
   keys.clear()
  }
@@ -64,14 +89,14 @@ export function createScene(container,signal,frame){
  function on(node,event,fn){node.addEventListener(event,fn,{signal})}
  on(canvas,'pointerdown',e=>{canvas.setPointerCapture(e.pointerId);manual();drag=e})
  on(canvas,'pointermove',e=>{
-  if(!drag||drag.pointerId!==e.pointerId)return
+  if(vr.active()||!drag||drag.pointerId!==e.pointerId)return
   lastMove=performance.now()
   yaw-=(e.clientX-drag.clientX)*.18
   pitch=Math.max(-88,Math.min(88,pitch-(e.clientY-drag.clientY)*.18))
   camera.setEulerAngles(pitch,yaw,0);drag=e
  })
  on(canvas,'lostpointercapture',()=>{drag=null;lastMove=performance.now()})
- on(canvas,'wheel',e=>{e.preventDefault();manual();camera.translateLocal(0,0,Math.sign(e.deltaY)*.14)})
+ on(canvas,'wheel',e=>{e.preventDefault();if(vr.active())return;manual();camera.translateLocal(0,0,Math.sign(e.deltaY)*.14)})
  on(window,'keydown',e=>{
   if(!e.metaKey&&!e.ctrlKey&&/^(Key[WASDQE]|ShiftLeft)$/.test(e.code))keys.add(e.code)
  })
@@ -81,7 +106,7 @@ export function createScene(container,signal,frame){
  const target=new pc.Vec3(),rotation=new pc.Quat()
  app.on('update',dt=>{
   const state=frame()
-  if(!entity)return
+  if(vr.active()||!entity)return
   const speed=Math.min(dt,.08)
   if(keys.size){
    manual()
@@ -102,5 +127,5 @@ export function createScene(container,signal,frame){
   camera.setRotation(rotation.slerp(camera.getRotation(),rotation,blend))
  })
  app.start()
- return {install,destroy(){observer.disconnect();release();app.destroy();canvas.remove()}}
+ return {install,vr,fadeTo,destroy(){vr.close();observer.disconnect();release();app.destroy();canvas.remove()}}
 }

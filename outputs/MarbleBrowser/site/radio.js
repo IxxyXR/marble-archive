@@ -29,7 +29,7 @@ export function radio({playlist,media,like,fav,icon,openWorld,exit}){
  const button=(id,fn)=>on($(id),'click',fn)
  const message=txt=>{$('rstatus').textContent=txt}
  const notify=txt=>{notice=txt;noticeUntil=performance.now()+3000}
- const active=()=>!paused&&!document.hidden&&info.hidden
+ const active=()=>!paused&&info.hidden&&(player?.vr.active()?!player.vr.hidden:!document.hidden)
  function syncMusic(){
   if(!musicURL)return
   if(active())audio.play().catch(()=>{if(!signal.aborted&&!audio.error)notify('Press the music button to resume audio')})
@@ -58,6 +58,7 @@ export function radio({playlist,media,like,fav,icon,openWorld,exit}){
   $('rmotion').classList.toggle('accent',motion)
   $('rmotion').setAttribute('aria-pressed',motion)
   $('rprev').disabled=changing||index<=0||playlist.length<=1
+  $('radioVR').disabled=changing||!current
   $('rnext').disabled=changing||playlist.length<=1
   for(const key of ['rfav','rexplore','rinfo'])$(key).disabled=changing||!current
   $('rfav').classList.toggle('liked',!!current&&fav.has(current[0]))
@@ -101,12 +102,13 @@ export function radio({playlist,media,like,fav,icon,openWorld,exit}){
    if(!result.error){
     if(current&&stage.classList.contains('show')){
      message('');stage.classList.remove('show')
-     await wait(fade)
+     await player.fadeTo(1,fade)
      if(signal.aborted)return
     }
     try{
      player.install(result.data)
      current=job.row;index=i;failed.clear()
+     $('rtitle').dataset.world=current[0]
      $('rtitle').textContent=current[1]
      $('rby').textContent=[current[2]?'@'+current[2]:'',current[6],current[7]?(current[7]/1e6).toFixed(1)+' MB':''].filter(Boolean).join('  ·  ')
      $('rbar').style.transform='scaleX(0)'
@@ -115,6 +117,8 @@ export function radio({playlist,media,like,fav,icon,openWorld,exit}){
      await wait(220)
      if(signal.aborted)return
      stage.classList.add('show');message('')
+     if(player.vr.active())await player.fadeTo(0,fade)
+     if(signal.aborted)return
      stamp=performance.now();changing=false;updateControls();wake()
      if(playlist.length>1)prefetch(index+1)
      return
@@ -212,7 +216,15 @@ export function radio({playlist,media,like,fav,icon,openWorld,exit}){
  dialog.showModal()
  $('rclose').blur()
  try{
-  player=createScene(stage,signal,frame)
+  player=createScene(stage,signal,frame,{
+   select:togglePlay,
+   step:direction=>{if(playlist.length>1)advance(direction)},
+   changed:immersive=>{
+    stamp=performance.now()
+    if(immersive)toggleInfo(false)
+    syncMusic();wake()
+   }
+  })
   advance(1)
  }catch(e){finish();throw e}
 }
