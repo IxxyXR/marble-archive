@@ -145,6 +145,38 @@ class Handler(BaseHTTPRequestHandler):
         if compressed:self.send_header('Content-Encoding','gzip')
         self.end_headers()
         self.wfile.write(data)
+    def send_rad(self,f):
+        size=os.fstat(f.fileno()).st_size
+        start,end=0,size-1
+        match=re.fullmatch(r'bytes=([0-9]{0,19})-([0-9]{0,19})',self.headers.get('Range',''))
+        if match:
+            first,last=match.groups()
+            if first:
+                start=int(first)
+                if last:end=min(end,int(last))
+            else:
+                start=max(0,size-int(last or 0))
+            if start>end:
+                self.send_response(416)
+                self.send_header('Content-Range',f'bytes */{size}')
+                self.send_header('Content-Length','0')
+                self.end_headers()
+                return
+        remaining=end-start+1
+        self.send_response(206 if match else 200)
+        if match:self.send_header('Content-Range',f'bytes {start}-{end}/{size}')
+        self.send_header('Accept-Ranges','bytes')
+        self.send_header('Content-Type','application/octet-stream')
+        self.send_header('Content-Length',str(remaining))
+        self.send_header('Cache-Control','private, max-age=86400, no-transform')
+        self.end_headers()
+        f.seek(start)
+        while remaining:
+            block=f.read(min(remaining,256*1024))
+            if not block:break
+            self.wfile.write(block)
+            remaining-=len(block)
+
     def do_GET(self):
         try:
             if self.headers.get('Host','').split(':')[0] not in ('127.0.0.1','localhost'):return self.send_error(403)
@@ -173,6 +205,7 @@ class Handler(BaseHTTPRequestHandler):
             if key.startswith('media/') and key[6:] in FILES:
                 p=FILES[key[6:]]
                 with p.open('rb') as f:
+                    if p.suffix=='.rad':return self.send_rad(f)
                     self.send_response(200)
                     self.send_header('Content-Length',str(os.fstat(f.fileno()).st_size))
                     mime={'.webp':'image/webp','.json':'application/json'}.get(p.suffix,'application/octet-stream')

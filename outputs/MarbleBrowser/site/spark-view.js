@@ -96,14 +96,16 @@ export function mount(container,url,reset,status,mode){
   if(spark.activeSplats)tick(xr.isPresenting,spark.activeSplats)
  })
  async function load(){
-  const response=await fetch(url,{signal})
-  if(!response.ok)throw Error('HTTP '+response.status)
-  const fileBytes=await response.arrayBuffer()
-  if(signal.aborted)return
-  status(mode==='lod'?'Building level of detail…':'Preparing splats…')
-  mesh=new SplatMesh(mode==='rad'
-   ?{fileBytes,fileName:'world.rad'}
-   :{fileBytes,fileName:'world.spz',lod:mode==='lod'})
+  if(mode==='rad'){
+   mesh=new SplatMesh({url:new URL(url,document.baseURI).href,paged:true})
+  }else{
+   const response=await fetch(url,{signal})
+   if(!response.ok)throw Error('HTTP '+response.status)
+   const fileBytes=await response.arrayBuffer()
+   if(signal.aborted)return
+   status(mode==='lod'?'Building level of detail…':'Preparing splats…')
+   mesh=new SplatMesh({fileBytes,fileName:'world.spz',lod:mode==='lod'})
+  }
   await mesh.initialized
   if(signal.aborted){mesh.dispose();return}
   mesh.rotation.x=Math.PI

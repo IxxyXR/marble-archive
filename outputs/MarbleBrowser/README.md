@@ -62,7 +62,7 @@ Add `diagnose=1` to the query string to see the two checks and log the result in
 
 For a local world with an archived SPZ, use Spark 2.4.0's `build-lod --quality --rad` on a working copy of the full file. Put the finished, single-file RAD in `derived/<world-id>.rad` beside the `site` directory. Any such file for a downloaded world will be served to gallery visitors. Keep derivatives out of Git.
 
-After the next index refresh, **Spark · Prebuilt LOD** appears for that world. Link directly with `?renderer=rad#<world-id>`. The viewer downloads the entire RAD before rendering, with no runtime hierarchy build or network paging. View-dependent detail selection still runs on the device.
+After the next index refresh, **Spark · Streamed RAD** appears for that world. Link directly with `?renderer=rad#<world-id>`. Spark requests pages of the prebuilt hierarchy with HTTP byte ranges as the camera moves. The local server supports single-range requests for RAD files. View-dependent detail selection still runs on the device.
 
 ## PlayCanvas Streamed SOG
 
