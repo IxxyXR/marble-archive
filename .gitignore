@@ -28,3 +28,5 @@
 !/outputs/MarbleBrowser/site/*.css
 !/outputs/MarbleBrowser/site/icon.svg
 !/outputs/MarbleBrowser/site/PLAYCANVAS-LICENSE.txt
+!/outputs/MarbleBrowser/site/SPARK-LICENSE.txt
+!/outputs/MarbleBrowser/site/THREE-LICENSE.txt

@@ -38,3 +38,16 @@ Use http://127.0.0.1:8765/?creator=andybak for an exact creator filter. The gall
 2. For a USB-connected Quest with developer mode enabled and debugging authorized, run `adb reverse tcp:8765 tcp:8765` on the PC running the browser server. Open `http://localhost:8765/` in Quest Browser. This keeps the server on loopback. The headset renders the scene itself.
 3. Head tracking takes over at the starting viewpoint. Radio keeps its timer but suspends automatic camera movement. Use either trigger to pause or resume, the right grip for the next world and the left grip for the previous one. Use the headset's exit control to return to the page.
 4. VR requests 80% of the recommended framebuffer dimensions. The full-resolution splats still need to fit in memory. Large worlds may load slowly or exceed a standalone headset's capacity.
+
+## Comparing single-world renderers
+
+1. Open a world and choose **PlayCanvas**, **Spark · Auto LOD** or **Spark · Full** at the top left. Use `?renderer=lod` or `?renderer=spark` to link to a Spark mode. PlayCanvas remains the default and runs World Radio.
+2. All three modes load the original SPZ. Spark Auto LOD builds a temporary hierarchy in a worker after downloading the entire file. Spark selects the budget for the device. There is no hierarchy stored on disk. Selecting another renderer reloads the scene at its starting pose.
+3. On a headset, enter VR, look around for at least 10 seconds, then exit VR to read **Last VR avg**. This estimates application frame rate through the last completed sampling interval. Spark also reports the active splat count at that sample. These readings cannot measure compositor reprojection or GPU time.
+
+The optional Spark bundle is loaded only for Spark views. To reproduce it, install `@sparkjsdev/spark@2.4.0`, `three@0.183.2` and `esbuild@0.28.2` in a scratch npm project. Create `vendor.mjs` with the following exports and run `npx esbuild vendor.mjs --format=esm --bundle --minify --outfile=spark.min.mjs`. Copy the bundle and both upstream licenses to `site/`.
+
+```js
+export {SparkRenderer,SplatMesh} from '@sparkjsdev/spark'
+export {WebGLRenderer,PerspectiveCamera,Scene,Color} from 'three'
+```

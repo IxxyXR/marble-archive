@@ -2,6 +2,8 @@ import {connectVR} from './xr.js'
 import * as pc from './playcanvas.min.mjs'
 import {SpzParser} from './spz.mjs'
 
+import {meter} from './meter.js'
+
 export function mount(container,url,reset,status){
  const canvas=document.createElement('canvas')
  container.append(canvas)
@@ -32,7 +34,9 @@ export function mount(container,url,reset,status){
  })
  on(canvas,'wheel',e=>{e.preventDefault();if(!vr.active())camera.translateLocal(0,0,Math.sign(e.deltaY)*.15)})
  const axis=(plus,minus)=>Number(keys.has(plus))-Number(keys.has(minus))
+ const tick=meter()
  app.on('update',dt=>{
+  if(asset.loaded)tick(app.xr.active)
   if(vr.active()||!keys.size)return
   const v=Math.min(dt,.08)*(keys.has('ShiftLeft')?4:1.1)
   camera.translateLocal(axis('KeyD','KeyA')*v,0,axis('KeyS','KeyW')*v)

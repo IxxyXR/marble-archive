@@ -1,0 +1,111 @@
+import {WebGLRenderer,Scene,PerspectiveCamera,Color,SparkRenderer,SplatMesh} from './spark.min.mjs'
+import {meter} from './meter.js'
+
+export function mount(container,url,reset,status,lod){
+ const renderer=new WebGLRenderer({antialias:false,alpha:false})
+ const canvas=renderer.domElement,scene=new Scene(),camera=new PerspectiveCamera(72,1,.015,1000)
+ scene.background=new Color(0x0b1115)
+ const spark=new SparkRenderer({renderer})
+ scene.add(spark)
+ const controller=new AbortController(),{signal}=controller
+ const on=(node,event,fn)=>node.addEventListener(event,fn,{signal})
+ const tick=meter(),keys=new Set(),xr=renderer.xr,button=document.getElementById('worldVR')
+ const label=button.querySelector('span'),error=button.parentElement.querySelector('.xrError')
+ let mesh,drag,session,last=0,ready=false
+ function home(){
+  camera.position.set(0,0,0);camera.rotation.set(0,0,0,'YXZ')
+  keys.clear();drag=null
+ }
+ home()
+ reset.onclick=()=>{if(!session)home()}
+ function resize(){
+  if(session||signal.aborted||!container.clientHeight)return
+  const w=container.clientWidth,h=container.clientHeight
+  renderer.setSize(w,h,false)
+  camera.aspect=w/h;camera.updateProjectionMatrix()
+ }
+ renderer.setPixelRatio(Math.min(devicePixelRatio,1.5))
+ container.append(canvas)
+ const observer=new ResizeObserver(resize)
+ observer.observe(container);resize()
+ xr.enabled=true
+ xr.setReferenceSpaceType('local')
+ xr.setFramebufferScaleFactor(.8*renderer.getPixelRatio()/devicePixelRatio)
+ xr.setFoveation(.3)
+ function showVR(){
+  button.disabled=false
+  label.textContent=session?'Exit VR':'Enter VR'
+  button.setAttribute('aria-label',label.textContent)
+  button.title=label.textContent
+ }
+ button.hidden=true;error.hidden=true;showVR()
+ navigator.xr?.isSessionSupported('immersive-vr').then(ok=>{
+  if(!signal.aborted)button.hidden=!ok
+ }).catch(()=>{})
+ on(button,'click',async()=>{
+  if(session){await session.end();return}
+  button.disabled=true;error.hidden=true
+  try{
+   const next=await navigator.xr.requestSession('immersive-vr')
+   if(signal.aborted){await next.end();return}
+   session=next;home()
+   next.addEventListener('end',()=>{
+    session=null
+    if(!signal.aborted){home();showVR();requestAnimationFrame(resize)}
+   },{once:true})
+   await xr.setSession(next)
+   if(!signal.aborted)showVR()
+  }catch(e){
+   session?.end().catch(()=>{})
+   if(signal.aborted)return
+   error.textContent='Could not enter VR · '+e.message;error.hidden=false;showVR()
+  }
+ })
+ on(window,'keydown',e=>{if(!e.metaKey&&!e.ctrlKey)keys.add(e.code)})
+ on(window,'keyup',e=>keys.delete(e.code))
+ on(window,'blur',()=>keys.clear())
+ on(canvas,'pointerdown',e=>{canvas.setPointerCapture(e.pointerId);drag=e})
+ on(canvas,'pointerup',()=>drag=null)
+ on(canvas,'pointercancel',()=>drag=null)
+ on(canvas,'pointermove',e=>{
+  if(session||!drag)return
+  const r=Math.PI/180,rot=camera.rotation
+  rot.y-=(e.clientX-drag.clientX)*.18*r
+  rot.x=Math.max(-89*r,Math.min(89*r,rot.x-(e.clientY-drag.clientY)*.18*r))
+  drag=e
+ })
+ on(canvas,'wheel',e=>{e.preventDefault();if(!session)camera.translateZ(Math.sign(e.deltaY)*.15)})
+ const axis=(a,b)=>Number(keys.has(a))-Number(keys.has(b))
+ renderer.setAnimationLoop(time=>{
+  if(!ready||signal.aborted)return
+  const v=Math.max(0,Math.min(.08,(time-last)/1000))*(keys.has('ShiftLeft')?4:1.1)
+  last=time
+  if(!session&&keys.size){
+   camera.translateX(axis('KeyD','KeyA')*v)
+   camera.translateZ(axis('KeyS','KeyW')*v)
+   camera.position.y+=axis('KeyE','KeyQ')*v
+  }
+  renderer.render(scene,camera)
+  if(spark.activeSplats)tick(xr.isPresenting,spark.activeSplats)
+ })
+ async function load(){
+  const response=await fetch(url,{signal})
+  if(!response.ok)throw Error('HTTP '+response.status)
+  const fileBytes=await response.arrayBuffer()
+  if(signal.aborted)return
+  status(lod?'Building level of detail…':'Preparing splats…')
+  mesh=new SplatMesh({fileBytes,fileName:'world.spz',lod})
+  await mesh.initialized
+  if(signal.aborted){mesh.dispose();return}
+  mesh.rotation.x=Math.PI
+  scene.add(mesh);ready=true;status('')
+ }
+ load().catch(e=>{if(!signal.aborted)status('Spark could not open SPZ · '+e.message)})
+ return ()=>{
+  controller.abort();observer.disconnect();renderer.setAnimationLoop(null)
+  reset.onclick=null;button.hidden=true;error.hidden=true
+  session?.end().catch(()=>{})
+  if(ready)mesh.dispose()
+  spark.dispose();renderer.dispose();canvas.remove()
+ }
+}

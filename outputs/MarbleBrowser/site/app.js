@@ -49,6 +49,7 @@ function card(r){
 const pageCount=()=>Math.max(1,Math.ceil(filtered.length/limit))
 function syncURL(push=false){
  const q=new URLSearchParams()
+ if($('engine').value!=='pc')q.set('renderer',$('engine').value)
  for(const id of fields){
   const value=$(id).value
   const def=id==='available'?(local?'yes':''):id==='order'?'new':''
@@ -185,6 +186,10 @@ window.addEventListener('keydown',e=>{
  else if(['ArrowLeft','ArrowRight'].includes(e.key)&&!e.altKey&&!e.ctrlKey&&!e.metaKey&&!['INPUT','SELECT'].includes(e.target.tagName)){e.preventDefault();turn(page+(e.key==='ArrowRight'?1:-1))}
  else if(e.key==='/'&&!['INPUT','SELECT'].includes(e.target.tagName)){e.preventDefault();$('query').focus()}
 })
+const engine=$('engine')
+const requested=new URLSearchParams(location.search).get('renderer')
+if(['pc','lod','spark'].includes(requested))engine.value=requested
+engine.onchange=()=>{syncURL(false);if(current)openWorld(current)}
 function openWorld(r){
  if(!r)return
  dispose?.();dispose=null
@@ -217,12 +222,14 @@ function openWorld(r){
   const related=r[2]&&rows.filter(v=>v[2]===r[2]&&v!==r).slice(0,3)
   if(related?.length){info.append(el('h4','More from this creator'));for(const row of related){const b=el('button',row[1],'related');b.onclick=()=>openWorld(row);info.append(b)}}
  }).catch(()=>{if(ticket===epoch)info.append(el('p','Could not load metadata.'))})
+ $('compare').hidden=!ready(r);$('rates').textContent=''
  $('playbar').hidden=true
  info.parentNode.scrollTop=0
  $('state').textContent=ready(r)?'Loading 3D world…':'Metadata only · No SPZ available'
  if(!ready(r)){if(r[8]){const im=el('img');im.src=media(r,1);stage.append(im)}return}
- import('./view.js').then(({mount})=>{
-  if(ticket===epoch)dispose=mount(stage,media(r,0),$('reset'),msg=>{if(ticket===epoch){$('state').textContent=msg;$('playbar').hidden=!!msg}})
+ const mode=engine.value
+ import(mode==='pc'?'./view.js':'./spark-view.js').then(({mount})=>{
+  if(ticket===epoch)dispose=mount(stage,media(r,0),$('reset'),msg=>{if(ticket===epoch){$('state').textContent=msg;$('playbar').hidden=!!msg}},mode==='lod')
  }).catch(e=>{if(ticket===epoch)$('state').textContent='Viewer unavailable · '+e.message})
 }
 async function load(){
