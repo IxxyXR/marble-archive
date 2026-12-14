@@ -17,7 +17,7 @@ import msvcrt
 lock=(home/'archive.lock').open('a+b')
 msvcrt.locking(lock.fileno(),msvcrt.LK_NBLCK,1)
 src=sqlite3.connect((home/'recent.db').as_uri()+'?mode=ro',uri=True,timeout=30)
-db=sqlite3.connect(home/'downloads.sqlite')
+db=sqlite3.connect(home/'downloads.sqlite',timeout=30)
 db.execute('create table if not exists downloads(id text primary key,path text,bytes integer,sha256 text,points integer,error text,retry real)')
 from thumb_queue import setup,choose,thumbnail,DeferText
 setup(db)
@@ -26,6 +26,20 @@ reserved={k:0 for k in vols}
 after=0
 def stop():return (home/'PAUSE').exists() or (Path('work/pause-downloads').exists() or Path('work/pause-archive-only').exists())
 def now():return datetime.now(timezone.utc).isoformat(timespec='seconds')
+def checkpoint(sql,values):
+ # A reader can block COMMIT after the file has already been saved.
+ # Retry the whole transaction after rollback without repeating the download.
+ delay=1
+ while True:
+  try:
+   with db:db.execute(sql,values)
+   return
+  except sqlite3.OperationalError as e:
+   if getattr(e,'sqlite_errorcode',0)&255 not in (sqlite3.SQLITE_BUSY,sqlite3.SQLITE_LOCKED):raise
+   print(now(),f'Checkpoint locked, retrying in {delay}s',flush=True)
+   if stop():raise SystemExit('Paused with checkpoint pending')
+   time.sleep(delay)
+   delay=min(30,delay*2)
 def retrieve(id,line,mode):
  global after
  if mode.endswith('-thumbs'):return thumbnail(id,line,drive,vols)
@@ -114,7 +128,7 @@ with cf.ThreadPoolExecutor(2) as pool:
      results=(*task.result(),None,None)
      failures=0
     except DeferText as e:
-     with db:db.execute('insert or replace into deferred_text values(?,?)',(id,e.args[0]))
+     checkpoint('insert or replace into deferred_text values(?,?)',(id,e.args[0]))
      continue
     except RuntimeError as e:
      status(str(e))
@@ -125,7 +139,7 @@ with cf.ThreadPoolExecutor(2) as pool:
      error=f'{type(e).__name__} {str(e)[:80]}'
      print(now(),id,error,flush=True)
      results=(None,None,None,None,error,time.time()+3600)
-    with db:db.execute(f'insert or replace into {table} values(?,?,?,?,?,?,?)',(id,*results))
+    checkpoint(f'insert or replace into {table} values(?,?,?,?,?,?,?)',(id,*results))
    status(f'Running ({mode})')
    if failures>=8:
     status('Repeated failures, backing off for 10 minutes')
