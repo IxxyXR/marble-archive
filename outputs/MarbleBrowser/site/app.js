@@ -190,13 +190,18 @@ window.addEventListener('keydown',e=>{
  else if(e.key==='/'&&!['INPUT','SELECT'].includes(e.target.tagName)){e.preventDefault();$('query').focus()}
 })
 const engine=$('engine')
+const radOption=new Option('Spark · Prebuilt LOD','rad')
+engine.add(radOption)
 const requested=new URLSearchParams(location.search).get('renderer')
-if(['pc','lod','spark'].includes(requested))engine.value=requested
+if(['pc','lod','spark','rad'].includes(requested))engine.value=requested
 engine.onchange=()=>{syncURL(false);if(current)openWorld(current)}
 function openWorld(r){
  if(!r)return
  dispose?.();dispose=null
  current=r;const ticket=++epoch,info=$('info'),stage=$('scene')
+ radOption.hidden=radOption.disabled=!(local&&r[10])
+ if(engine.value==='rad'&&radOption.disabled){engine.value='lod';syncURL(false)}
+ const mode=engine.value
  if(!$('world').open)$('world').showModal()
  history.replaceState(null,'','#'+r[0])
  const i=filtered.indexOf(r)
@@ -218,7 +223,7 @@ function openWorld(r){
  fetch('data/'+r[0]+'.json').then(x=>x.json()).then(d=>{
   if(ticket!==epoch)return
   if(ready(r)){
-   dl.append(el('dt','Viewer source'),el('dd','Full SPZ'))
+   dl.append(el('dt','Viewer source'),el('dd',mode==='rad'?'Prebuilt RAD · '+bytes(r[10]):'Full SPZ'))
    reportSelection(d,dl,local,diagnose)
   }
   const p=d.text_prompt||d.marble_detail?.generation_input?.prompt?.text_prompt
@@ -234,9 +239,10 @@ function openWorld(r){
  info.parentNode.scrollTop=0
  $('state').textContent=ready(r)?'Loading 3D world…':'Metadata only · No SPZ available'
  if(!ready(r)){if(r[8]){const im=el('img');im.src=media(r,1);stage.append(im)}return}
- const mode=engine.value
+ const source=mode==='rad'?'media/'+r[0]+'.rad':media(r,0)
+ if(mode==='rad')$('state').textContent='Loading prebuilt LOD…'
  import(mode==='pc'?'./view.js':'./spark-view.js').then(({mount})=>{
-  if(ticket===epoch)dispose=mount(stage,media(r,0),$('reset'),msg=>{if(ticket===epoch){$('state').textContent=msg;$('playbar').hidden=!!msg}},mode==='lod')
+  if(ticket===epoch)dispose=mount(stage,source,$('reset'),msg=>{if(ticket===epoch){$('state').textContent=msg;$('playbar').hidden=!!msg}},mode)
  }).catch(e=>{if(ticket===epoch)$('state').textContent='Viewer unavailable · '+e.message})
 }
 async function load(){

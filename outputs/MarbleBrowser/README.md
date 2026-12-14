@@ -57,3 +57,9 @@ export {WebGLRenderer,PerspectiveCamera,Scene,Color} from 'three'
 The world details panel shows the archive source and a prediction based on Marble's device and asset rules. A mobile identifier and touch support are both required for its mobile branch. A RAD file takes precedence. Otherwise the preview prefers 150k over 100k. The mobile target prefers 500k, while desktop prefers full resolution. The prediction uses saved metadata and does not contact Marble or change the file loaded.
 
 Add `diagnose=1` to the query string to see the two checks and log the result in the browser console. If the local server was launched with `--diagnostic-log PATH`, this link also reports the five categorical fields and the server records a UTC timestamp. Use a path outside the served site. The log accepts client-reported predictions, including simulated browsers. It cannot verify what a live Marble session fetched.
+
+## Prebuilt Spark LOD
+
+For a local world with an archived SPZ, use Spark 2.4.0's `build-lod --quality --rad` on a working copy of the full file. Put the finished, single-file RAD in `derived/<world-id>.rad` beside the `site` directory. Any such file for a downloaded world will be served to gallery visitors. Keep derivatives out of Git.
+
+After the next index refresh, **Spark · Prebuilt LOD** appears for that world. Link directly with `?renderer=rad#<world-id>`. The viewer downloads the entire RAD before rendering, with no runtime hierarchy build or network paging. View-dependent detail selection still runs on the device.

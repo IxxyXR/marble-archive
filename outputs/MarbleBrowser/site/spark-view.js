@@ -1,7 +1,7 @@
 import {WebGLRenderer,Scene,PerspectiveCamera,Color,SparkRenderer,SplatMesh} from './spark.min.mjs'
 import {meter} from './meter.js'
 
-export function mount(container,url,reset,status,lod){
+export function mount(container,url,reset,status,mode){
  const renderer=new WebGLRenderer({antialias:false,alpha:false})
  const canvas=renderer.domElement,scene=new Scene(),camera=new PerspectiveCamera(72,1,.015,1000)
  scene.background=new Color(0x0b1115)
@@ -93,14 +93,16 @@ export function mount(container,url,reset,status,lod){
   if(!response.ok)throw Error('HTTP '+response.status)
   const fileBytes=await response.arrayBuffer()
   if(signal.aborted)return
-  status(lod?'Building level of detail…':'Preparing splats…')
-  mesh=new SplatMesh({fileBytes,fileName:'world.spz',lod})
+  status(mode==='lod'?'Building level of detail…':'Preparing splats…')
+  mesh=new SplatMesh(mode==='rad'
+   ?{fileBytes,fileName:'world.rad'}
+   :{fileBytes,fileName:'world.spz',lod:mode==='lod'})
   await mesh.initialized
   if(signal.aborted){mesh.dispose();return}
   mesh.rotation.x=Math.PI
   scene.add(mesh);ready=true;status('')
  }
- load().catch(e=>{if(!signal.aborted)status('Spark could not open SPZ · '+e.message)})
+ load().catch(e=>{if(!signal.aborted)status('Spark could not open scene · '+e.message)})
  return ()=>{
   controller.abort();observer.disconnect();renderer.setAnimationLoop(null)
   reset.onclick=null;button.hidden=true;error.hidden=true

@@ -61,6 +61,11 @@ def refresh():
                         rows[uid][7 if ext=='spz' else 8]=size
                 for uid,n in db.execute('select id,points from downloads where points is not null').fetchall():
                     if uid in rows:rows[uid][9]=n
+            for path in (SITE.parent/'derived').glob('*.rad'):
+                uid=path.stem
+                if uid in rows and rows[uid][7] and path.is_file() and not path.is_symlink():
+                    rows[uid][10]=path.stat().st_size
+                    paths[path.name]=path
             FILES=paths
             INDEX=pack(list(rows.values()),True)
             time.sleep(90)
