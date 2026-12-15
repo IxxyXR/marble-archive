@@ -23,7 +23,7 @@ function pathLength(data){
   if(z>.04&&Math.abs(val(i))<.32*z+.08&&Math.abs(val(i+3))<.28*z+.08)depths.push(z)
  }
  depths.sort((a,b)=>a-b)
- return depths.length < 16 ? .18 : Math.min(1.15,depths[Math.floor(depths.length*.08)]*.5)
+ return depths.length < 16 ? .18 : depths[Math.floor(depths.length*.08)]*.5
 }
 
 export function createScene(container,signal,frame,controls){
@@ -71,11 +71,13 @@ export function createScene(container,signal,frame,controls){
   entity?.destroy();entity=null
   resource?.destroy();resource=null
  }
- let worldScale=1
+ let worldScale=1,vrDistance=0
  function install(data,factor){
   vr.resetWalk()
   release()
-  distance=pathLength(data)
+  const path=pathLength(data)
+  distance=Math.min(1.15,path)
+  vrDistance=path*factor
   worldScale=factor
   resource=new GSplatSpzResource(app.graphicsDevice,data,{prepareCenters:true})
   resource.antiAlias=data.antialiased
@@ -118,11 +120,10 @@ export function createScene(container,signal,frame,controls){
   const speed=Math.min(dt,.08)
   if(vr.active()){
    if(!state||!app.xr.active)return
-   // Two round trips per world, with the same maximum travel distance.
-   phase=(phase+4*speed/state.duration)%2
+   // One forward pass. Hold at the endpoint if the next scene is still loading.
+   phase=Math.min(1,phase+speed/state.duration)
    const progress=.5-.5*Math.cos(phase*Math.PI)
-   const length=Math.min(.6,distance*worldScale)
-   vr.glide(-length*progress)
+   vr.glide(-vrDistance*progress)
    return
   }
   if(keys.size){
