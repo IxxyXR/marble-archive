@@ -10,7 +10,15 @@ export function mount(container,url,reset,status,mode,scale){
  scene.add(spark)
  const rig=new Group()
  rig.add(camera);scene.add(rig)
- const walk=createWalk((x,z)=>{rig.position.x+=x;rig.position.z+=z})
+ function translate(x,z){rig.translateX(x);rig.translateZ(z)}
+ const walk=createWalk(translate,degrees=>{
+  const [left,right]=xr.getCamera().cameras
+  const {x,z}=left&&right?head.lerpVectors(left.position,right.position,.5):camera.position
+  translate(x,z)
+  rig.rotateY(degrees*Math.PI/180)
+  translate(-x,-z)
+ })
+ const head=camera.position.clone()
  const controller=new AbortController(),{signal}=controller
  const on=(node,event,fn)=>node.addEventListener(event,fn,{signal})
  const tick=meter(),keys=new Set(),xr=renderer.xr,button=document.getElementById('worldVR')
@@ -18,6 +26,7 @@ export function mount(container,url,reset,status,mode,scale){
  let mesh,drag,session,last=0,ready=false
  function home(){
   rig.position.set(0,0,0)
+  rig.rotation.set(0,0,0)
   camera.position.set(0,0,0);camera.rotation.set(0,0,0,'YXZ')
   keys.clear();drag=null
  }
@@ -41,7 +50,7 @@ export function mount(container,url,reset,status,mode,scale){
   button.disabled=false
   label.textContent=session?'Exit VR':'Enter VR'
   button.setAttribute('aria-label',label.textContent)
-  button.title='Left stick: move and strafe.'
+  button.title='Left stick: move and strafe. Right stick: turn 45°.'
  }
  button.hidden=true;error.hidden=true;showVR()
  navigator.xr?.isSessionSupported('immersive-vr').then(ok=>{

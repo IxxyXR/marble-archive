@@ -6,16 +6,29 @@ export function connectVR(app,camera,button,{resize,select,step,reset,changed}={
  const xr=app.xr,vr=pc.XRTYPE_VR
  const listeners=new AbortController()
  let starting=false,immersive=false,closed=false,overlay,material
- const hint='Left stick: move and strafe.'+(step?' Trigger: pause or play. Left grip: previous. Right grip: next.':'')
+ const hint='Left stick: move and strafe. Right stick: turn 45°.'+(step?' Trigger: pause or play. Left grip: previous. A or right grip: next.':'')
  const rig=new pc.Entity('VR movement')
  app.root.addChild(rig)
  camera.reparent(rig)
- let walked=false
- const resetWalk=()=>{walked=false;rig.setLocalPosition(0,0,0)}
- const walk=createWalk((x,z)=>{walked=true;rig.translateLocal(x,0,z)})
+ let walked=false,glideX=0,glideZ=0
+ function resetWalk(){
+  walked=false;glideX=glideZ=0
+  rig.setLocalPosition(0,0,0);rig.setLocalEulerAngles(0,0,0)
+ }
+ function turn(degrees){
+  // Pivot around the tracked head even after physically walking away from centre.
+  const {x,z}=camera.getLocalPosition()
+  rig.translateLocal(x,0,z)
+  rig.rotateLocal(0,degrees,0)
+  rig.translateLocal(-x,0,-z)
+ }
+ const walk=createWalk((x,z)=>{walked=true;rig.translateLocal(x,0,z)},turn,step?()=>step(1):null)
  // Manual movement starts at the current glide position and takes over until reset.
  function glide(x,z){
-  if(immersive&&!walked)rig.setLocalPosition(x,0,z)
+  if(!immersive||walked)return
+  // Keep the original world-space path and preserve the snap-turn pivot offset.
+  rig.translate(x-glideX,0,z-glideZ)
+  glideX=x;glideZ=z
  }
  const label=button.querySelector('span')
  const error=button.parentElement.querySelector('.xrError')

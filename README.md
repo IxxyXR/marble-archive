@@ -18,6 +18,8 @@ In the single-world viewer, click **Metric** to switch to **Original**. In VR, h
 
 ## World Radio in VR
 
+Push the right stick left or right for a 45° snap turn. Centre it before turning again. This also works in the single-world viewers. In Radio, press **A** or the right grip to advance, or the left grip to go back. In the single-world SOG viewer, **A** still cycles the splat budget.
+
 With camera movement enabled, Radio glides forward up to 60 cm with a gentle sideways arc. Your headset controls the viewing direction and eye height. The trigger pauses and resumes playback and motion. Using the left stick takes over movement for the rest of the current world. The next world starts at its original viewpoint with automatic movement restored if enabled.
 
 ## Archive maintenance

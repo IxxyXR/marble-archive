@@ -1,13 +1,27 @@
 // Translate the camera's parent so the headset still owns the local pose.
-export function createWalk(move){
- let forwardX=0,forwardZ=-1
+export function createWalk(move,turn,next){
+ let forwardX=0,forwardZ=-1,turned=false,held=false
  return (session,q,dt)=>{
   if(!session||session.visibilityState!=='visible')return
+  let left,stick=0,pressed=false
   for(const input of session.inputSources){
-   if(input.handedness!=='left'||input.gamepad?.mapping!=='xr-standard')continue
+   if(input.gamepad?.mapping!=='xr-standard')continue
+   if(input.handedness==='right'){
+    stick=input.gamepad.axes[2]??0
+    pressed=!!input.gamepad.buttons[4]?.pressed
+   }else if(input.handedness==='left')left=input.gamepad.axes
+  }
+  if(pressed&&!held)next?.()
+  held=pressed
+  // Require a return to centre between turns, even when the stick is held.
+  if(Math.abs(stick)<.3)turned=false
+  if(!turned&&Math.abs(stick)>.7){
+   turn(stick>0?-45:45)
+   turned=true
+  }
+  if(left?.length>=4){
    // WebXR reserves axes 0 and 1 for the touchpad.
-   const axes=input.gamepad.axes
-   if(axes.length<4)continue
+   const axes=left
    const right=axes[2],forward=-axes[3]
    const length=Math.hypot(right,forward)
    if(!(length>.15))return
