@@ -22,7 +22,7 @@ Push the right stick left or right for a 45° snap turn. Centre it before turnin
 
 On entering VR, your current head position becomes the starting point. Your horizontal heading sets forward, keeping the horizon level even if you enter while looking up or down. Radio keeps this reference across worlds.
 
-With camera movement enabled, Radio glides straight forward up to 60 cm over half the scene duration and eases back over the second half. The trigger pauses and resumes playback and motion. Using the left stick takes over movement for the rest of the current world. The next world resets stick movement and snap turns and restores automatic movement if enabled.
+With camera movement enabled, Radio glides straight forward up to 60 cm and eases back twice per world. The trigger pauses and resumes playback and motion. Using the left stick takes over movement for the rest of the current world. The next world resets stick movement and snap turns and restores automatic movement if enabled.
 
 ## Archive maintenance
 

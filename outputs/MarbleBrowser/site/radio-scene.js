@@ -118,8 +118,8 @@ export function createScene(container,signal,frame,controls){
   const speed=Math.min(dt,.08)
   if(vr.active()){
    if(!state||!app.xr.active)return
-   // Double the pace without increasing the distance into nearby geometry.
-   phase=(phase+2*speed/state.duration)%2
+   // Two round trips per world, with the same maximum travel distance.
+   phase=(phase+4*speed/state.duration)%2
    const progress=.5-.5*Math.cos(phase*Math.PI)
    const length=Math.min(.6,distance*worldScale)
    vr.glide(-length*progress)
