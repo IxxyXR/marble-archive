@@ -40,7 +40,9 @@ export function createScene(container,signal,frame,controls){
  const keys=new Set()
  let entity,resource,distance=0,yaw=0,pitch=0,drag,lastMove=-Infinity,phase=0,offset=0
  const vr=connectVR(app,camera,document.getElementById('radioVR'),{
-  ...controls,resize,reset(){keys.clear();drag=null;dim=phase=offset=yaw=pitch=0;lastMove=-Infinity}
+  ...controls,resize,
+  changed(immersive){phase=0;controls.changed(immersive)},
+  reset(){keys.clear();drag=null;dim=phase=offset=yaw=pitch=0;lastMove=-Infinity}
  })
  let dim=0
  function fadeTo(target,ms){
@@ -112,8 +114,17 @@ export function createScene(container,signal,frame,controls){
  const target=new pc.Vec3(),rotation=new pc.Quat()
  app.on('update',dt=>{
   const state=frame()
-  if(vr.active()||!entity)return
+  if(!entity)return
   const speed=Math.min(dt,.08)
+  if(vr.active()){
+   if(!state||!app.xr.active)return
+   // Ease along a shallow horizontal arc. Leave eye height and rotation to tracking.
+   phase=(phase+speed/state.duration)%2
+   const progress=.5-.5*Math.cos(phase*Math.PI)
+   const length=Math.min(.6,distance*worldScale)
+   vr.glide(.12*length*Math.sin(Math.PI*progress),-length*progress)
+   return
+  }
   if(keys.size){
    manual()
    const v=speed*(keys.has('ShiftLeft')?3:1.1)

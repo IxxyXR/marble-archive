@@ -16,6 +16,10 @@ The viewer and World Radio multiply the splat coordinates by Marble’s `generat
 
 In the single-world viewer, click **Metric** to switch to **Original**. In VR, hold **B** on the right controller to preview the other scale and release to return. Lean or move with the left stick to compare distances. The framing from the origin stays the same.
 
+## World Radio in VR
+
+With camera movement enabled, Radio glides forward up to 60 cm with a gentle sideways arc. Your headset controls the viewing direction and eye height. The trigger pauses and resumes playback and motion. Using the left stick takes over movement for the rest of the current world. The next world starts at its original viewpoint with automatic movement restored if enabled.
+
 ## Archive maintenance
 
 The scripts under `work/` maintain an existing Windows archive. They assume its SQLite schema, paths and collection history. These are operator tools for a particular archive, not a general-purpose installer. Do not launch them against an unrelated archive.

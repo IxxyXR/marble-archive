@@ -10,8 +10,13 @@ export function connectVR(app,camera,button,{resize,select,step,reset,changed}={
  const rig=new pc.Entity('VR movement')
  app.root.addChild(rig)
  camera.reparent(rig)
- const resetWalk=()=>rig.setLocalPosition(0,0,0)
- const walk=createWalk((x,z)=>rig.translateLocal(x,0,z))
+ let walked=false
+ const resetWalk=()=>{walked=false;rig.setLocalPosition(0,0,0)}
+ const walk=createWalk((x,z)=>{walked=true;rig.translateLocal(x,0,z)})
+ // Manual movement starts at the current glide position and takes over until reset.
+ function glide(x,z){
+  if(immersive&&!walked)rig.setLocalPosition(x,0,z)
+ }
  const label=button.querySelector('span')
  const error=button.parentElement.querySelector('.xrError')
  const clearError=()=>{error.hidden=true;error.textContent=''}
@@ -102,5 +107,5 @@ export function connectVR(app,camera,button,{resize,select,step,reset,changed}={
   if(xr.active)xr.end()
   overlay?.destroy();material?.destroy()
  }
- return {active,close,fade,resetWalk,get hidden(){return immersive&&xr.session?.visibilityState!=='visible'}}
+ return {active,close,fade,resetWalk,glide,get hidden(){return immersive&&xr.session?.visibilityState!=='visible'}}
 }
