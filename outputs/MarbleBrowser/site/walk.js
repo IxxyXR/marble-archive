@@ -1,3 +1,9 @@
+// Inverse yaw of the headset's forward vector projected onto the floor.
+export function entryYaw(q){
+ const x=-2*(q.x*q.z+q.w*q.y),z=2*(q.x*q.x+q.y*q.y)-1
+ return Math.hypot(x,z)>.05?Math.atan2(x,-z):0
+}
+
 // Translate the camera's parent so the headset still owns the local pose.
 export function createWalk(move,turn,next){
  let forwardX=0,forwardZ=-1,turned=false,held=false

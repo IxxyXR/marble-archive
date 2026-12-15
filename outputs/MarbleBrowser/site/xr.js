@@ -1,5 +1,5 @@
 import * as pc from './playcanvas.min.mjs'
-import {createWalk} from './walk.js'
+import {createWalk,entryYaw} from './walk.js'
 
 // Each viewer owns its own button and session. Never request immersion until a user click.
 export function connectVR(app,camera,button,{resize,select,step,reset,changed}={}){
@@ -10,10 +10,18 @@ export function connectVR(app,camera,button,{resize,select,step,reset,changed}={
  const rig=new pc.Entity('VR movement')
  app.root.addChild(rig)
  camera.reparent(rig)
- let walked=false,glideX=0,glideZ=0
+ let walked=false,glideZ=0,origin=null
  function resetWalk(){
-  walked=false;glideX=glideZ=0
-  rig.setLocalPosition(0,0,0);rig.setLocalEulerAngles(0,0,0)
+  walked=false;glideZ=0
+  rig.setLocalPosition(0,0,0)
+  rig.setLocalEulerAngles(0,origin?.yaw??0,0)
+  if(origin)rig.translateLocal(-origin.x,-origin.y,-origin.z)
+ }
+ function align(){
+  if(!immersive||origin||xr.session.visibilityState!=='visible')return
+  const {x,y,z}=camera.getLocalPosition()
+  origin={x,y,z,yaw:entryYaw(camera.getLocalRotation())*180/Math.PI}
+  resetWalk()
  }
  function turn(degrees){
   // Pivot around the tracked head even after physically walking away from centre.
@@ -24,11 +32,11 @@ export function connectVR(app,camera,button,{resize,select,step,reset,changed}={
  }
  const walk=createWalk((x,z)=>{walked=true;rig.translateLocal(x,0,z)},turn,step?()=>step(1):null)
  // Manual movement starts at the current glide position and takes over until reset.
- function glide(x,z){
-  if(!immersive||walked)return
+ function glide(z){
+  if(!immersive||!origin||walked)return
   // Keep the original world-space path and preserve the snap-turn pivot offset.
-  rig.translate(x-glideX,0,z-glideZ)
-  glideX=x;glideZ=z
+  rig.translate(0,0,z-glideZ)
+  glideZ=z
  }
  const label=button.querySelector('span')
  const error=button.parentElement.querySelector('.xrError')
@@ -55,6 +63,7 @@ export function connectVR(app,camera,button,{resize,select,step,reset,changed}={
   starting=false;immersive=false
   if(closed)return
   app.scene.gsplat.radialSorting=false
+  origin=null
   resetWalk()
   camera.setLocalPosition(0,0,0);camera.setLocalEulerAngles(0,0,0)
   reset?.()
@@ -107,7 +116,8 @@ export function connectVR(app,camera,button,{resize,select,step,reset,changed}={
  available();clearError()
  button.addEventListener('click',click,{signal:listeners.signal})
  const subscriptions=[
-  app.on('update',dt=>{if(immersive)walk(xr.session,camera.getLocalRotation(),dt)}),
+  xr.on('update',align),
+  app.on('update',dt=>{if(immersive&&origin)walk(xr.session,camera.getLocalRotation(),dt)}),
   xr.on('available:'+vr,available),xr.on('start',entered),xr.on('end',ended),
   xr.input.on('select',()=>{if(immersive)select?.()}),
   xr.input.on('squeeze',source=>{if(immersive)step?.(source.handedness==='left'?-1:1)})

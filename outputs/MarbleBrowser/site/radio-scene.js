@@ -118,11 +118,11 @@ export function createScene(container,signal,frame,controls){
   const speed=Math.min(dt,.08)
   if(vr.active()){
    if(!state||!app.xr.active)return
-   // Ease along a shallow horizontal arc. Leave eye height and rotation to tracking.
-   phase=(phase+speed/state.duration)%2
+   // Double the pace without increasing the distance into nearby geometry.
+   phase=(phase+2*speed/state.duration)%2
    const progress=.5-.5*Math.cos(phase*Math.PI)
    const length=Math.min(.6,distance*worldScale)
-   vr.glide(.12*length*Math.sin(Math.PI*progress),-length*progress)
+   vr.glide(-length*progress)
    return
   }
   if(keys.size){

@@ -1,5 +1,5 @@
 import {WebGLRenderer,Scene,Group,PerspectiveCamera,Color,SparkRenderer,SplatMesh} from './spark.min.mjs'
-import {createWalk} from './walk.js'
+import {createWalk,entryYaw} from './walk.js'
 import {meter} from './meter.js'
 
 export function mount(container,url,reset,status,mode,scale){
@@ -23,8 +23,9 @@ export function mount(container,url,reset,status,mode,scale){
  const on=(node,event,fn)=>node.addEventListener(event,fn,{signal})
  const tick=meter(),keys=new Set(),xr=renderer.xr,button=document.getElementById('worldVR')
  const label=button.querySelector('span'),error=button.parentElement.querySelector('.xrError')
- let mesh,drag,session,last=0,ready=false
+ let mesh,drag,session,last=0,ready=false,aligned=false
  function home(){
+  aligned=false
   rig.position.set(0,0,0)
   rig.rotation.set(0,0,0)
   camera.position.set(0,0,0);camera.rotation.set(0,0,0,'YXZ')
@@ -90,11 +91,22 @@ export function mount(container,url,reset,status,mode,scale){
  })
  on(canvas,'wheel',e=>{e.preventDefault();if(!session)camera.translateZ(Math.sign(e.deltaY)*.15)})
  const axis=(a,b)=>Number(keys.has(a))-Number(keys.has(b))
- renderer.setAnimationLoop(time=>{
+ renderer.setAnimationLoop((time,frame)=>{
   if(!ready||signal.aborted)return
   scale.update(session)
   const dt=Math.max(0,Math.min(.08,(time-last)/1000))
-  if(xr.isPresenting)walk(session,xr.getCamera().quaternion,dt)
+  if(xr.isPresenting){
+   if(!aligned&&session?.visibilityState==='visible'){
+    const pose=frame?.getViewerPose(xr.getReferenceSpace())
+    if(!pose)return
+    const {position,orientation}=pose.transform
+    rig.rotation.y=entryYaw(orientation)
+    translate(-position.x,-position.z)
+    rig.position.y=-position.y
+    aligned=true
+   }
+   if(aligned)walk(session,xr.getCamera().quaternion,dt)
+  }
   const v=dt*(keys.has('ShiftLeft')?4:1.1)
   last=time
   if(!session&&keys.size){
