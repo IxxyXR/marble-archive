@@ -301,7 +301,7 @@ async function load(){
   const data=await response.json()
   if(readied&&($('radio').open||$('world').open||scrollY>100||$('prompts').checked))return
   rows=data.rows;local=data.local
-  showComparison()
+  if(diagnose)showComparison()
   if(!readied&&!local){$('available').value='';$('available').options[0].text='Viewable'}
   $('source').lastChild.textContent=local?'Local archive':'Web archive'
   $('stats').textContent=fmt(rows.filter(ready).length)+(local?' downloaded':' viewable')+'  ·  '+fmt(rows.length)+' catalogued'
