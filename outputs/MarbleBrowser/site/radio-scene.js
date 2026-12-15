@@ -1,3 +1,4 @@
+import {createReveal} from './reveal.js'
 import {connectVR} from './xr.js'
 import * as pc from './playcanvas.min.mjs'
 import {GSplatSpzResource,parseGzipPayload} from './spz.mjs'
@@ -42,31 +43,9 @@ export function createScene(container,signal,frame,controls){
  const vr=connectVR(app,camera,document.getElementById('radioVR'),{
   ...controls,resize,
   changed(immersive){phase=0;controls.changed(immersive)},
-  reset(){keys.clear();drag=null;dim=phase=offset=yaw=pitch=0;lastMove=-Infinity}
+  reset(){keys.clear();drag=null;phase=offset=yaw=pitch=0;lastMove=-Infinity}
  })
- let dim=0
- function fadeTo(target,ms){
-  if(!app.xr.active){dim=target;return new Promise(resolve=>setTimeout(resolve,ms))}
-  // Keep stereo transitions short while drawing full-resolution splats in both eyes.
-  ms=Math.min(ms,160)
-  const start=performance.now(),from=dim
-  return new Promise(resolve=>{
-   function finish(){
-    app.off('update',tick)
-    signal.removeEventListener('abort',finish)
-    resolve()
-   }
-   function tick(){
-    const t=Math.min(1,(performance.now()-start)/ms)
-    if(signal.aborted||!app.xr.active){finish();return}
-    dim=from+(target-from)*t
-    vr.fade(dim)
-    if(t===1)finish()
-   }
-   app.on('update',tick)
-   signal.addEventListener('abort',finish,{once:true})
-  })
- }
+ const reveal=createReveal(app)
  function release(){
   entity?.destroy();entity=null
   resource?.destroy();resource=null
@@ -90,6 +69,16 @@ export function createScene(container,signal,frame,controls){
   if(!vr.active()){camera.setPosition(0,0,0);camera.setEulerAngles(0,0,0)}
   yaw=pitch=phase=offset=0;drag=null;lastMove=-Infinity
   keys.clear()
+  if(app.xr.active)vr.fade(1)
+  return new Promise(resolve=>{
+   signal.addEventListener('abort',resolve,{once:true})
+   reveal(()=>{
+    signal.removeEventListener('abort',resolve)
+    if(signal.aborted)return
+    vr.fade(0)
+    resolve()
+   })
+  })
  }
  function manual(){
   lastMove=performance.now()
@@ -145,5 +134,5 @@ export function createScene(container,signal,frame,controls){
   camera.setRotation(rotation.slerp(camera.getRotation(),rotation,blend))
  })
  app.start()
- return {install,vr,fadeTo,destroy(){vr.close();observer.disconnect();release();app.destroy();canvas.remove()}}
+ return {install,vr,destroy(){vr.close();observer.disconnect();release();app.destroy();canvas.remove()}}
 }

@@ -1,9 +1,9 @@
 import {metricFactor} from './scale.js'
 import {appendDescription} from './description.js'
+import {preview} from './preview.js'
 import {prepare,createScene} from './radio-scene.js'
 
 const $=id=>document.getElementById(id)
-const wait=ms=>new Promise(done=>setTimeout(done,ms))
 function shuffle(rows,last){
  const list=rows.slice()
  for(let i=list.length-1;i>0;i--){
@@ -18,7 +18,11 @@ export function radio({playlist,media,like,fav,icon,openWorld,exit}){
  const dialog=$('radio'),stage=$('radioScene'),info=$('radioInfo')
  const ctl=new AbortController(),signal=ctl.signal
  const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches
- const fade=reduced?160:640
+ let uncover=()=>{}
+ function cover(row){
+  uncover(true)
+  uncover=preview(stage,!player.vr.active()&&row[8]&&media(row,1))
+ }
  let order=shuffle(playlist),index=-1,current=null,player,pending=null,changing=false,paused=false
  let elapsed=0,stamp=0,hiddenTimer,musicURL,notice='',noticeUntil=0,explore=false
  let duration=Number(localStorage.radioSeconds)||12
@@ -97,7 +101,7 @@ export function radio({playlist,media,like,fav,icon,openWorld,exit}){
   let i=index+direction
   while(!signal.aborted){
    const job=prefetch(i)
-   if(!current)message('Loading world…')
+   if(!current){cover(job.row);message('Loading world…')}
    else if(!job.ready){
     waitingForData=true
     $('rtime').textContent='Preparing next world…'
@@ -106,27 +110,21 @@ export function radio({playlist,media,like,fav,icon,openWorld,exit}){
    if(signal.aborted)return
    waitingForData=false;pending=null
    if(!result.error){
-    if(current&&stage.classList.contains('show')){
-     message('');stage.classList.remove('show')
-     await player.fadeTo(1,fade)
-     if(signal.aborted)return
-    }
     try{
-     player.install(result.data,result.factor??1)
+     if(current)cover(job.row)
+     const visible=player.install(result.data,result.factor??1)
+     stage.classList.remove('show')
      current=job.row;index=i;failed.clear()
      $('rtitle').dataset.world=current[0]
      $('rtitle').textContent=current[1]
      $('rby').textContent=[current[2]?'@'+current[2]:'',current[6],current[7]?(current[7]/1e6).toFixed(1)+' MB':''].filter(Boolean).join('  ·  ')
      $('rbar').style.transform='scaleX(0)'
      elapsed=0
-     // Give the renderer time to sort before fading the new scene in.
-     await wait(220)
-     if(signal.aborted)return
-     stage.classList.add('show');message('')
-     if(player.vr.active())await player.fadeTo(0,fade)
-     if(signal.aborted)return
-     stamp=performance.now();changing=false;updateControls();wake()
      if(playlist.length>1)prefetch(index+1)
+     await visible
+     if(signal.aborted)return
+     stage.classList.add('show');message('');uncover()
+     stamp=performance.now();changing=false;updateControls();wake()
      return
     }catch(error){result.error=error}
    }
@@ -162,7 +160,7 @@ export function radio({playlist,media,like,fav,icon,openWorld,exit}){
  }
  function finish(){
   if(signal.aborted)return
-  ctl.abort();clearTimeout(hiddenTimer)
+  ctl.abort();clearTimeout(hiddenTimer);uncover(true)
   if(enteredFullscreen&&document.fullscreenElement===document.documentElement)document.exitFullscreen().catch(()=>{})
   pending?.controller.abort();pending=null
   audio.pause();audio.removeAttribute('src');audio.load()

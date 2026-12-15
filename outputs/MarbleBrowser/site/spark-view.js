@@ -23,7 +23,7 @@ export function mount(container,url,reset,status,mode,scale){
  const on=(node,event,fn)=>node.addEventListener(event,fn,{signal})
  const tick=meter(),keys=new Set(),xr=renderer.xr,button=document.getElementById('worldVR')
  const label=button.querySelector('span'),error=button.parentElement.querySelector('.xrError')
- let mesh,drag,session,last=0,ready=false,aligned=false
+ let mesh,drag,session,last=0,ready=false,aligned=false,shown=false
  function home(){
   aligned=false
   rig.position.set(0,0,0)
@@ -115,6 +115,7 @@ export function mount(container,url,reset,status,mode,scale){
    camera.position.y+=axis('KeyE','KeyQ')*v
   }
   renderer.render(scene,camera)
+  if(!shown&&spark.activeSplats){shown=true;status('')}
   if(spark.activeSplats)tick(xr.isPresenting,spark.activeSplats)
  })
  async function load(){
@@ -132,7 +133,7 @@ export function mount(container,url,reset,status,mode,scale){
   if(signal.aborted){mesh.dispose();return}
   mesh.rotation.x=Math.PI
   scale.bind(f=>mesh.scale.setScalar(f))
-  scene.add(mesh);ready=true;status('')
+  scene.add(mesh);ready=true
  }
  load().catch(e=>{if(!signal.aborted)status('Spark could not open scene · '+e.message)})
  return ()=>{

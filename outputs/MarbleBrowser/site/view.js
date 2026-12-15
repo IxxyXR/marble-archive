@@ -5,11 +5,13 @@ import {SpzParser} from './spz.mjs'
 import {meter} from './meter.js'
 import {sogControls} from './sog-controls.js'
 
+import {createReveal} from './reveal.js'
 export function mount(container,url,reset,status,mode,scale){
  const streamed=mode==='sog'||mode==='fine'
  const canvas=document.createElement('canvas')
  container.append(canvas)
  const app=new pc.Application(canvas,{graphicsDeviceOptions:{antialias:false,alpha:false}})
+ const reveal=createReveal(app)
  app.graphicsDevice.maxPixelRatio=Math.min(devicePixelRatio,1.5)
  const camera=new pc.Entity('Camera')
  camera.addComponent('camera',{clearColor:new pc.Color(.042,.068,.084),nearClip:.015,farClip:1000,fov:72})
@@ -57,7 +59,7 @@ export function mount(container,url,reset,status,mode,scale){
   entity.setLocalEulerAngles(180,0,0)
   scale.bind(f=>entity.setLocalScale(f,f,f))
   app.root.addChild(entity)
-  status('')
+  reveal(()=>{if(!dead)status('')})
  })
  app.start()
  app.assets.load(asset)

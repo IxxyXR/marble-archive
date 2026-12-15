@@ -1,5 +1,6 @@
 import {scaleControl} from './scale.js'
 import {appendDescription} from './description.js'
+import {preview} from './preview.js'
 import {artwork} from './art.js'
 import {reportSelection} from './selection.js'
 const diagnose=new URLSearchParams(location.search).get('diagnose')==='1'
@@ -309,14 +310,21 @@ function openWorld(r){
  info.parentNode.scrollTop=0
  $('state').textContent=ready(r)?'Loading 3D world…':'Metadata only · No SPZ available'
  if(!ready(r)){if(r[8]){const im=el('img');im.src=media(r,1);stage.append(im)}return}
+ const uncover=preview(stage,r[8]&&media(r,1))
+ dispose=()=>uncover(true)
  const suffix=mode==='fine'?'.fine.sog':'.sog'
  const source=native?'media/'+r[0]+'.500k.spz':streamed?'media/'+r[0]+suffix+'/lod-meta.json':mode==='rad'?'media/'+r[0]+'.rad':media(r,0)
  if(streamed)$('state').textContent='Loading Streamed SOG…'
  if(mode==='rad')$('state').textContent='Streaming RAD…'
  import(mode==='pc'||mode==='pc500'||streamed?'./view.js':'./spark-view.js').then(({mount})=>{
   if(ticket===epoch){
-   const unmount=mount(stage,source,$('reset'),msg=>{if(ticket===epoch){$('state').textContent=msg;$('playbar').hidden=!!msg}},mode,scale)
-   dispose=()=>{$('worldScale').onclick=null;unmount()}
+   const unmount=mount(stage,source,$('reset'),msg=>{
+    if(ticket!==epoch)return
+    $('state').textContent=msg
+    $('playbar').hidden=!!msg
+    if(!msg)uncover()
+   },mode,scale)
+   dispose=()=>{uncover(true);$('worldScale').onclick=null;unmount()}
   }
  }).catch(e=>{if(ticket===epoch)$('state').textContent='Viewer unavailable · '+e.message})
 }
