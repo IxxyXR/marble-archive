@@ -100,9 +100,20 @@ def retrieve(id,line,mode):
    with guard:after=max(after,time.time()+max(90,int(e.headers.get('Retry-After','0'))))
   raise
 def status(state):
+ try:
+  write_status(state)
+ except MemoryError:
+  # Downloads are already checkpointed. Retry reporting on the next batch.
+  print(now(),'Low memory: skipped status update',flush=True)
+def write_status(state):
  n,b,errs=db.execute('select count(path),coalesce(sum(bytes),0),count(error) from downloads').fetchone()
  msg=f'{now()}  {state}\n{n:,} checked SPZs, {b/1e9:.3f} GB, {errs:,} outstanding errors.\n'
- for k,count,size in db.execute('select substr(path,1,1),count(*),sum(bytes) from downloads where path is not null group by 1'):
+ # Stream the totals to avoid allocating a SQLite sort buffer for every file.
+ totals={}
+ for k,size in db.execute('select substr(path,1,1),bytes from downloads where path is not null'):
+  count,total=totals.get(k,(0,0))
+  totals[k]=(count+1,total+(size or 0))
+ for k,(count,size) in totals.items():
   msg+=f'{k} drive: {count:,} files, {size/1e9:.3f} GB\n'
  tc,tb,te=db.execute('select count(path),coalesce(sum(bytes),0),count(error) from thumbs').fetchone()
  msg+=f'{tc:,} WebP thumbnails, {tb/1e6:.2f} MB, {te:,} outstanding thumbnail errors.\n'
@@ -112,7 +123,12 @@ def status(state):
 failures=0
 with cf.ThreadPoolExecutor(2) as pool:
  while not stop():
-  mode,batch=choose(src,db)
+  try:
+   mode,batch=choose(src,db)
+  except MemoryError:
+   print(now(),'Low memory: retrying queue selection in 60 seconds',flush=True)
+   time.sleep(60)
+   continue
   table='thumbs' if mode.endswith('-thumbs') else 'downloads'
   if batch:print(now(),mode,len(batch),flush=True)
   if not batch:
