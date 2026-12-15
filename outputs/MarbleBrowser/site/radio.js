@@ -1,3 +1,4 @@
+import {metricFactor} from './scale.js'
 import {prepare,createScene} from './radio-scene.js'
 
 const $=id=>document.getElementById(id)
@@ -80,8 +81,10 @@ export function radio({playlist,media,like,fav,icon,openWorld,exit}){
   const row=order[i],controller=new AbortController()
   const job={i,row,controller,ready:false}
   const timeout=setTimeout(()=>controller.abort(),90000)
-  job.promise=prepare(media(row,0),controller.signal)
-   .then(data=>({data})).catch(error=>({error})).finally(()=>{job.ready=true;clearTimeout(timeout)})
+  const metadata=fetch('data/'+row[0]+'.json',{signal:AbortSignal.any([controller.signal,AbortSignal.timeout(5000)])})
+   .then(r=>r.ok?r.json():null).then(metricFactor).catch(()=>null)
+  job.promise=Promise.all([prepare(media(row,0),controller.signal),metadata])
+   .then(([data,factor])=>({data,factor})).catch(error=>({error})).finally(()=>{job.ready=true;clearTimeout(timeout)})
   pending=job
   return job
  }
@@ -106,7 +109,7 @@ export function radio({playlist,media,like,fav,icon,openWorld,exit}){
      if(signal.aborted)return
     }
     try{
-     player.install(result.data)
+     player.install(result.data,result.factor??1)
      current=job.row;index=i;failed.clear()
      $('rtitle').dataset.world=current[0]
      $('rtitle').textContent=current[1]

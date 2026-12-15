@@ -5,7 +5,7 @@ import {SpzParser} from './spz.mjs'
 import {meter} from './meter.js'
 import {sogControls} from './sog-controls.js'
 
-export function mount(container,url,reset,status,mode){
+export function mount(container,url,reset,status,mode,scale){
  const streamed=mode==='sog'||mode==='fine'
  const canvas=document.createElement('canvas')
  container.append(canvas)
@@ -39,6 +39,7 @@ export function mount(container,url,reset,status,mode){
  const axis=(plus,minus)=>Number(keys.has(plus))-Number(keys.has(minus))
  const tick=meter()
  app.on('update',dt=>{
+  scale.update(app.xr.session)
   if(asset.loaded)tick(app.xr.active,0,streamed?app.scene.gsplat.splatBudget:0)
   if(vr.active()||!keys.size)return
   const v=Math.min(dt,.08)*(keys.has('ShiftLeft')?4:1.1)
@@ -54,6 +55,7 @@ export function mount(container,url,reset,status,mode){
   const entity=new pc.Entity('Marble')
   entity.addComponent('gsplat',{asset,unified:true})
   entity.setLocalEulerAngles(180,0,0)
+  scale.bind(f=>entity.setLocalScale(f,f,f))
   app.root.addChild(entity)
   status('')
  })

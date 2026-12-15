@@ -10,6 +10,12 @@ A local browser and preservation toolkit for Marble Gaussian splat worlds. World
 
 See the [browser guide](outputs/MarbleBrowser/README.md) for controls, offline use and building a static website from a list of approved URLs. No archive data or hosted assets are included.
 
+## World scale
+
+The viewer and World Radio multiply the splat coordinates by Marble’s `generation_output.semantics_metadata.metric_scale_factor` around the original camera position. Missing or invalid factors leave the scene at its native scale. The desktop Radio glide scales with the scene. The viewer does not apply a floor offset.
+
+In the single-world viewer, click **Metric** to switch to **Original**. In VR, hold **B** on the right controller to preview the other scale and release to return. Lean or move with the left stick to compare distances. The framing from the origin stays the same.
+
 ## Archive maintenance
 
 The scripts under `work/` maintain an existing Windows archive. They assume its SQLite schema, paths and collection history. These are operator tools for a particular archive, not a general-purpose installer. Do not launch them against an unrelated archive.

@@ -2,7 +2,7 @@ import {WebGLRenderer,Scene,Group,PerspectiveCamera,Color,SparkRenderer,SplatMes
 import {createWalk} from './walk.js'
 import {meter} from './meter.js'
 
-export function mount(container,url,reset,status,mode){
+export function mount(container,url,reset,status,mode,scale){
  const renderer=new WebGLRenderer({antialias:false,alpha:false})
  const canvas=renderer.domElement,scene=new Scene(),camera=new PerspectiveCamera(72,1,.015,1000)
  scene.background=new Color(0x0b1115)
@@ -83,6 +83,7 @@ export function mount(container,url,reset,status,mode){
  const axis=(a,b)=>Number(keys.has(a))-Number(keys.has(b))
  renderer.setAnimationLoop(time=>{
   if(!ready||signal.aborted)return
+  scale.update(session)
   const dt=Math.max(0,Math.min(.08,(time-last)/1000))
   if(xr.isPresenting)walk(session,xr.getCamera().quaternion,dt)
   const v=dt*(keys.has('ShiftLeft')?4:1.1)
@@ -109,6 +110,7 @@ export function mount(container,url,reset,status,mode){
   await mesh.initialized
   if(signal.aborted){mesh.dispose();return}
   mesh.rotation.x=Math.PI
+  scale.bind(f=>mesh.scale.setScalar(f))
   scene.add(mesh);ready=true;status('')
  }
  load().catch(e=>{if(!signal.aborted)status('Spark could not open scene · '+e.message)})

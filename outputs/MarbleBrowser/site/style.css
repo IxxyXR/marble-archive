@@ -20,3 +20,8 @@ dialog{width:min(94vw,1600px);height:86vh;border:0;border-radius:18px;padding:0;
 #sogControls select{border:1px solid #ffffff60;background:#193634;color:white;padding:8px;border-radius:7px;cursor:pointer}
 #sogControls span{color:#adf5dc}
 @media(max-width:780px){#sogControls span{display:none}#sogControls:not([hidden]){gap:4px;font-size:11px;padding:4px}#sogControls select{padding:4px}}
+#worldScale{background:#073c36eb;color:#bcffeb;border:1px solid #9fffe280;font:12px system-ui;height:34px;padding:0 8px}
+#worldScale:hover{background:#116055}
+#worldScale[hidden]{display:none}
+#worldScale::after{content:"· Hold B in VR to compare"}
+@media(max-width:780px){#worldScale::after{content:"· Hold B"}}

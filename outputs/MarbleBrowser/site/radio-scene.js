@@ -69,14 +69,17 @@ export function createScene(container,signal,frame,controls){
   entity?.destroy();entity=null
   resource?.destroy();resource=null
  }
- function install(data){
+ let worldScale=1
+ function install(data,factor){
   vr.resetWalk()
   release()
   distance=pathLength(data)
+  worldScale=factor
   resource=new GSplatSpzResource(app.graphicsDevice,data,{prepareCenters:true})
   resource.antiAlias=data.antialiased
   entity=new pc.Entity('Radio world')
   entity.setLocalEulerAngles(180,0,0)
+  entity.setLocalScale(factor,factor,factor)
   entity.addComponent('gsplat',{unified:true})
   entity.gsplat.resource=resource
   app.root.addChild(entity)
@@ -123,7 +126,7 @@ export function createScene(container,signal,frame,controls){
   offset+=speed
   const travel=distance*(.5-.5*Math.cos(phase*Math.PI))
   const scale=Math.min(1,distance*1.6)
-  target.set(scale*.065*Math.sin(offset*.32),scale*.032*Math.sin(offset*.45),-travel)
+  target.set(scale*.065*Math.sin(offset*.32),scale*.032*Math.sin(offset*.45),-travel).mulScalar(worldScale)
   rotation.setFromEulerAngles(1.1*Math.sin(offset*.29),4.6*Math.sin(offset*.24),0)
   const blend=1-Math.exp(-speed*1.6)
   camera.setPosition(target.lerp(camera.getPosition(),target,blend))

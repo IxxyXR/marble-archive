@@ -1,3 +1,4 @@
+import {scaleControl} from './scale.js'
 import {artwork} from './art.js'
 import {reportSelection} from './selection.js'
 const diagnose=new URLSearchParams(location.search).get('diagnose')==='1'
@@ -248,8 +249,10 @@ function openWorld(r){
  if(local&&r[13])link('500k SPZ','media/'+r[0]+'.500k.spz','500k.spz')
  link('JSON','data/'+r[0]+'.json','json')
  if(r[8])link('WebP',media(r,1),'webp')
+ const scale=scaleControl($('worldScale'))
  fetch('data/'+r[0]+'.json').then(x=>x.json()).then(d=>{
   if(ticket!==epoch)return
+  scale.setMetadata(d)
   if(ready(r)){
    const sourceLabel=streamed?'SOG bundle · '+bytes(r[mode==='fine'?12:11]):mode==='rad'?'RAD file · '+bytes(r[10]):'Full SPZ'
    dl.append(el('dt','Viewer source'),el('dd',mode==='500k'?'Native 500k SPZ · '+bytes(r[13]):sourceLabel))
@@ -273,7 +276,10 @@ function openWorld(r){
  if(streamed)$('state').textContent='Loading Streamed SOG…'
  if(mode==='rad')$('state').textContent='Streaming RAD…'
  import(mode==='pc'||streamed?'./view.js':'./spark-view.js').then(({mount})=>{
-  if(ticket===epoch)dispose=mount(stage,source,$('reset'),msg=>{if(ticket===epoch){$('state').textContent=msg;$('playbar').hidden=!!msg}},mode)
+  if(ticket===epoch){
+   const unmount=mount(stage,source,$('reset'),msg=>{if(ticket===epoch){$('state').textContent=msg;$('playbar').hidden=!!msg}},mode,scale)
+   dispose=()=>{$('worldScale').onclick=null;unmount()}
+  }
  }).catch(e=>{if(ticket===epoch)$('state').textContent='Viewer unavailable · '+e.message})
 }
 async function load(){
