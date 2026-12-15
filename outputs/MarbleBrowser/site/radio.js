@@ -1,4 +1,5 @@
 import {metricFactor} from './scale.js'
+import {appendDescription} from './description.js'
 import {prepare,createScene} from './radio-scene.js'
 
 const $=id=>document.getElementById(id)
@@ -47,7 +48,9 @@ export function radio({playlist,media,like,fav,icon,openWorld,exit}){
    const id=current[0]
    info.textContent='Loading world information…'
    fetch('data/'+id+'.json',{signal}).then(r=>r.json()).then(r=>{
-    if(!signal.aborted&&current?.[0]===id)info.textContent=[current[1],current[5],current[6],r.text_prompt||r.marble_detail?.generation_input?.prompt?.text_prompt||'No prompt recorded.'].filter(Boolean).join('\n\n')
+    if(signal.aborted||current?.[0]!==id)return
+    info.textContent=[current[1],current[5],current[6]].filter(Boolean).join('\n\n')
+    appendDescription(info,r)
    }).catch(()=>{if(!signal.aborted)info.textContent='Metadata unavailable.'})
   }
   syncMusic();wake()

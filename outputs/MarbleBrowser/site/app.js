@@ -1,4 +1,5 @@
 import {scaleControl} from './scale.js'
+import {appendDescription} from './description.js'
 import {artwork} from './art.js'
 import {reportSelection} from './selection.js'
 const diagnose=new URLSearchParams(location.search).get('diagnose')==='1'
@@ -147,14 +148,14 @@ $('prompts').onchange=async()=>{await loadPrompts();filter()}
 async function loadPrompts(){
 
  if($('prompts').checked&&texts.size<rows.length){
-  $('scope').textContent='Loading prompts…'
+  $('scope').textContent='Loading descriptions…'
   try{
    const result=await fetch('prompts.json')
    texts=new Map(await result.json())
-   $('scope').textContent='Include prompts in search'
-  }catch{$('prompts').checked=false;$('scope').textContent='Could not load prompts · Retry'}
+   $('scope').textContent='Include descriptions in search'
+  }catch{$('prompts').checked=false;$('scope').textContent='Could not load descriptions · Retry'}
  }
- $('query').placeholder=$('prompts').checked?'Title, creator or prompt':'Search by title or creator'
+ $('query').placeholder=$('prompts').checked?'Title, creator or description':'Search by title or creator'
 }
 function filter(keep=false){
  const [a,t,m,f,to,creator,q,o]=fields.map(k=>$(k).value.trim().toLowerCase())
@@ -270,8 +271,7 @@ function openWorld(r){
    dl.append(el('dt','Viewer source'),el('dd',native?'Native 500k SPZ · '+bytes(r[13]):sourceLabel))
    reportSelection(d,dl,local,diagnose)
   }
-  const p=d.text_prompt||d.marble_detail?.generation_input?.prompt?.text_prompt
-  if(p)info.append(el('h4','Prompt'),el('p',p))
+  appendDescription(info,d)
   const details=el('details');details.append(el('summary','View metadata'))
   details.ontoggle=()=>{if(details.open&&!details.querySelector('pre'))details.append(el('pre',JSON.stringify(d,null,2)))}
   info.append(details)
