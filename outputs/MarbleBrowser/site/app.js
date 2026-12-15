@@ -57,7 +57,7 @@ function syncURL(push=false){
  if(preferred)q.set('renderer',preferred)
  for(const id of fields){
   const value=$(id).value
-  const def=id==='available'?(local?'yes':''):id==='order'?'new':''
+  const def=id==='available'?(local&&!$('author').value.trim()?'yes':''):id==='order'?'new':''
   if(value!==def)q.set(id==='author'?'creator':id,value)
  }
  if(saved)q.set('saved','1')
@@ -125,7 +125,7 @@ async function restore(){
  const q=new URLSearchParams(location.search)
  for(const k of fields){
   const value=q.get(k==='author'?'creator':k)
-  const def=k==='available'?(local?'yes':''):k==='order'?'new':''
+  const def=k==='available'?(local&&!q.get('creator')?.trim()?'yes':''):k==='order'?'new':''
   $(k).value=value??def
   if($(k).selectedIndex===-1)$(k).value=def
  }
@@ -223,6 +223,37 @@ function showComparison(){
   }
  }
 }
+function creatorLink(name,label){
+ const link=el('a',label)
+ link.href='?'+new URLSearchParams({creator:name})
+ return link
+}
+function appendRelated(info,r){
+ const name=r[2]?.trim()
+ if(!name)return
+ const key=name.toLowerCase()
+ const worlds=rows.filter(row=>row[2]?.toLowerCase()===key)
+ if(worlds.length<2)return
+ info.append(el('h4','More from this creator'))
+ const others=worlds.filter(row=>row[0]!==r[0])
+ const examples=others.filter(ready).concat(others.filter(row=>!ready(row))).slice(0,3)
+ for(const row of examples){
+  const b=el('button',null,'related')
+  const preview=el('span',null,'relatedPreview')
+  preview.append(icon('image'))
+  if(row[8]){
+   const image=el('img')
+   image.alt='';image.loading='lazy'
+   image.onerror=()=>image.replaceWith(icon('image'))
+   image.src=media(row,1)
+   preview.replaceChildren(image)
+  }
+  b.append(preview,el('span',row[1]))
+  b.onclick=()=>openWorld(row)
+  info.append(b)
+ }
+ info.append(creatorLink(name,'View all '+fmt(worlds.length)+' worlds by '+name+' →'))
+}
 function openWorld(r){
  if(!r)return
  dispose?.();dispose=null
@@ -249,11 +280,7 @@ function openWorld(r){
  $('prev').disabled=i<=0;$('next').disabled=i<0||i===filtered.length-1
  $('save').classList.toggle('liked',fav.has(r[0]))
  info.replaceChildren(el('h2',r[1]));stage.replaceChildren()
- if(r[2]){
-  const user=el('button','@'+r[2]+' ↗')
-  user.onclick=()=>{$('world').close();$('all').click();$('available').value='';$('author').value=r[2];$('extra').hidden=false;filter();scrollTo(0,0)}
-  info.append(user)
- }
+ if(r[2])info.append(creatorLink(r[2],'@'+r[2]+' ↗'))
  const dl=el('dl')
  for(const [k,v] of [['Input',names[kind(r)]||r[3]],['Model',r[5]],['Created',r[6]],[r[13]?'Full SPZ splats':'Splats',r[9]?fmt(r[9]):''],[r[13]?'Full SPZ size':'File size',bytes(r[7])]])if(v)dl.append(el('dt',k),el('dd',v))
  info.append(dl)
@@ -275,9 +302,8 @@ function openWorld(r){
   const details=el('details');details.append(el('summary','View metadata'))
   details.ontoggle=()=>{if(details.open&&!details.querySelector('pre'))details.append(el('pre',JSON.stringify(d,null,2)))}
   info.append(details)
-  const related=r[2]&&rows.filter(v=>v[2]===r[2]&&v!==r).slice(0,3)
-  if(related?.length){info.append(el('h4','More from this creator'));for(const row of related){const b=el('button',row[1],'related');b.onclick=()=>openWorld(row);info.append(b)}}
  }).catch(()=>{if(ticket===epoch)info.append(el('p','Could not load metadata.'))})
+ .finally(()=>{if(ticket===epoch)appendRelated(info,r)})
  $('compare').hidden=!ready(r);$('rates').textContent=''
  $('playbar').hidden=true
  info.parentNode.scrollTop=0
