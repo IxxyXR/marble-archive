@@ -62,7 +62,7 @@ def run():
     if stopped():return
     if drive('E')!=home or shutil.disk_usage(home).free<10_025_000_000:
      raise RuntimeError('Insufficient archive metadata space')
-    after=time.time()+2
+    after=time.time()+1.5
     try:
      data,path=fetch(uid)
      output=data.get('generation_output') or {}
