@@ -11,6 +11,7 @@ from thumb_queue import setup,choose
 
 home=drive('E')
 status_file=Path('outputs/Detail-status.txt')
+slow_mode=Path('work/detail-slow-mode')
 
 def now():
  return datetime.now(timezone.utc).isoformat(timespec='seconds')
@@ -62,7 +63,7 @@ def run():
     if stopped():return
     if drive('E')!=home or shutil.disk_usage(home).free<10_025_000_000:
      raise RuntimeError('Insufficient archive metadata space')
-    after=time.time()+1.5
+    after=time.time()+(1.5 if slow_mode.exists() else 1.0)
     try:
      data,path=fetch(uid)
      output=data.get('generation_output') or {}
