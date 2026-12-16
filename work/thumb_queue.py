@@ -4,19 +4,24 @@ from urllib.request import urlopen
 from urllib.error import HTTPError
 from urllib.parse import urlsplit
 from PIL import Image
-from preserve import detail
 
 class DeferText(Exception):pass
 
 def setup(db):
  db.executescript('''create table if not exists thumbs(id text primary key,path text,bytes integer,sha256 text,dimensions text,error text,retry real);
- create table if not exists deferred_text(id text primary key, mpi text);''')
+ create table if not exists deferred_text(id text primary key, mpi text);
+ create table if not exists world_details(
+  id text primary key, archive_path text, full_res text, mpi text, error text, retry real);
+ create index if not exists retry_details on world_details(retry) where retry is not null;''')
 
-def choose(src,db):
+def choose(src,db,*,collect=False):
  t=time.time()
  skip={x[0] for x in db.execute('select id from downloads where path is not null or retry>?',(t,))}
+ skip.update(x[0] for x in db.execute('select id from world_details where retry>?',(t,)))
+ if collect:
+  skip.update(x[0] for x in db.execute('select id from world_details where archive_path is not null'))
  deferred=dict(db.execute('select id,mpi from deferred_text'))
- finished={x[0] for x in db.execute('select id from thumbs where path is not null or retry>?',(t,))}
+ finished=set() if collect else {x[0] for x in db.execute('select id from thumbs where path is not null or retry>?',(t,))}
  groups=[[],[],[],[],[]]
  rank="case json_extract(record,'$.prompt_type') when 'image' then 0 when 'multi-image' then 0 when 'text' then 2 else 1 end"
  queue=src.execute(f"select id,{rank} as class from worlds order by {rank},rowid")
@@ -26,21 +31,25 @@ def choose(src,db):
    if id not in skip:
     stage=3 if kind==2 else kind
     if len(groups[stage])<40:groups[stage].append(id)
-   if id not in finished:
+   if not collect and id not in finished:
     stage=4 if kind==2 else 2
     if len(groups[stage])<40:groups[stage].append(id)
    if len(groups[0])==40:break
  finally:queue.close()
  for mode,ids in zip(('priority','unclassified','priority-thumbs','text','remaining-thumbs'),groups):
   if not ids:continue
+  if collect:return mode,ids
   batch=[]
   for id in ids:
+   detail=db.execute('select archive_path,mpi from world_details where id=?',(id,)).fetchone()
+   if not mode.endswith('-thumbs') and not (detail and detail[0]):continue
    line=src.execute('select record from worlds where id=?',(id,)).fetchone()[0]
    if mode.endswith('-thumbs'):
     path=db.execute('select path from downloads where id=?',(id,)).fetchone()
-    line=(line,path[0] if path else None,deferred.get(id))
+    line=(line,path[0] if path else None,deferred.get(id) or (detail and detail[1]))
+   else:line=(line,detail[0])
    batch.append((id,line))
-  return mode,batch
+  return (mode,batch) if batch else ('waiting-details',[])
  return 'idle',[]
 
 def validate(data):
@@ -66,9 +75,6 @@ def thumbnail(id,args,drive,vols):
  if not mpi and path:
   m=json.loads(Path(path).with_suffix('.json').read_bytes())
   mpi=base(m.get('marble_detail'))
- if not mpi:
-  with urlopen(f'https://api.worldlabs.ai/api/v1/worlds/{id}',timeout=45) as r:
-   mpi=base(detail(roots[0],id,r.read()))
  if not mpi or not mpi.startswith('https://cdn.marble.worldlabs.ai/'):raise ValueError('No public thumbnail base URL')
  with urlopen(f"{mpi.rstrip('/')}/thumbnail.webp",timeout=45) as r:
   data=r.read(20_000_001)

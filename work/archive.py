@@ -1,16 +1,10 @@
-import ctypes as ct,sqlite3,json,time,hashlib,shutil,gzip,struct,uuid,threading,concurrent.futures as cf,os
+import sqlite3,json,time,hashlib,shutil,gzip,struct,uuid,threading,concurrent.futures as cf,os
 from pathlib import Path
-from preserve import detail
-from urllib.request import urlopen,Request
+from urllib.request import urlopen
 from urllib.error import HTTPError
 from urllib.parse import urlsplit
 from datetime import datetime,timezone
-from drive_config import vols
-def drive(k):
- p=Path(f'{k}:/')
- serial=ct.c_uint()
- if not ct.windll.kernel32.GetVolumeInformationW(str(p),None,0,ct.byref(serial),None,None,None,0) or f'{serial.value:08X}'!=vols[k]:raise RuntimeError(f'Drive {k} absent or changed')
- return p/'MarbleArchive'
+from drive_config import vols,drive
 home=drive('E')
 home.mkdir(exist_ok=True)
 import msvcrt
@@ -52,10 +46,14 @@ def retrieve(id,line,mode):
     m=json.loads(file.with_suffix('.json').read_text(encoding='utf8'))
     if file.stat().st_size==m['bytes']:return str(file),m['bytes'],m['sha256'],m['points']
   if stop():raise InterruptedError()
-  time.sleep(max(0,after-time.time()))
-  after=time.time()+2
+  delay=max(0,after-time.time())
+ while delay>0:
+  if stop():raise InterruptedError()
+  time.sleep(min(2,delay))
+  delay=after-time.time()
+ line,archive_path=line
  try:
-  with urlopen(Request(f'https://api.worldlabs.ai/api/v1/worlds/{id}',headers={'Origin':'https://marble.worldlabs.ai'}),timeout=45) as r:d=detail(home,id,r.read())
+  with gzip.open(home/archive_path,'rb') as f:d=json.load(f)
   if d.get('id')!=id or (d.get('permission') or {}).get('public') is not True:raise ValueError('not public')
   prompt=(d.get('generation_input') or {}).get('prompt') or {}
   if mode in ('priority','unclassified') and isinstance(prompt,dict) and prompt.get('type')=='text':
@@ -132,6 +130,9 @@ with cf.ThreadPoolExecutor(2) as pool:
   table='thumbs' if mode.endswith('-thumbs') else 'downloads'
   if batch:print(now(),mode,len(batch),flush=True)
   if not batch:
+   if mode=='waiting-details':
+    time.sleep(2)
+    continue
    if not src.execute('select token from pages order by page desc limit 1').fetchone()[0]:break
    status('Waiting for catalogue')
    time.sleep(30)

@@ -6,6 +6,7 @@
 /work/*
 !/work/archive.py
 !/work/catalog.py
+!/work/collect_details.py
 !/work/preserve.py
 !/work/report.py
 !/work/drive_config.py
