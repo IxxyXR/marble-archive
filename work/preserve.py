@@ -14,9 +14,13 @@ def detail(root,id,raw):
  if d.get('id')!=id or (d.get('permission') or {}).get('public') is not True:raise ValueError('not public')
  save(root,'details',id,raw)
  return d
-def page_data(root,i,raw):
- save(root,'pages',f'{i:08}',raw)
+def page_data(root,i,raw,kind='pages'):
+ save(root,kind,f'{i:08}',raw)
  return json.loads(raw),time.time()
+def feed_finished(db,table):
+ if not db.execute('select 1 from sqlite_master where type="table" and name=?',(table,)).fetchone():return False
+ row=db.execute(f'select token from {table} order by page desc limit 1').fetchone()
+ return bool(row and not row[0])
 def enrich(x,base):
  g=x.get('generation_input') or {}
  p=g.get('prompt') or {}

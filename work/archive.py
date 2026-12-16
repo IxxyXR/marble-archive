@@ -5,6 +5,7 @@ from urllib.error import HTTPError
 from urllib.parse import urlsplit
 from datetime import datetime,timezone
 from drive_config import vols,drive
+from preserve import feed_finished
 home=drive('E')
 home.mkdir(exist_ok=True)
 import msvcrt
@@ -133,7 +134,7 @@ with cf.ThreadPoolExecutor(2) as pool:
    if mode=='waiting-details':
     time.sleep(2)
     continue
-   if not src.execute('select token from pages order by page desc limit 1').fetchone()[0]:break
+   if feed_finished(src,'pages') and feed_finished(src,'api_pages'):break
    status('Waiting for catalogue')
    time.sleep(30)
    continue

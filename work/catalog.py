@@ -1,5 +1,5 @@
 from pathlib import Path
-from preserve import page_data,enrich,backfill_page
+from preserve import page_data,enrich,backfill_page,feed_finished
 import json,sqlite3,time,urllib.request as u,urllib.error as err,datetime,sys
 import os,shutil,msvcrt,ctypes
 from drive_config import vols
@@ -11,8 +11,8 @@ msvcrt.locking(lock.fileno(),msvcrt.LK_NBLCK,1)
 db=sqlite3.connect((root/'recent.db').as_uri()+'?mode=rw',uri=True,timeout=30)
 db.executescript('CREATE TABLE IF NOT EXISTS worlds(id TEXT PRIMARY KEY,created REAL,record TEXT);CREATE TABLE IF NOT EXISTS pages(page INTEGER PRIMARY KEY,token TEXT,seen INTEGER,added INTEGER,observed REAL);')
 def stamp(t):return datetime.datetime.fromtimestamp(t,datetime.timezone.utc).isoformat(timespec='seconds') if t else None
-def page(i,token):
- if i<=176:
+def page(i,token,api=False):
+ if not api and i<=176:
   import gzip
   for f in sorted((root/'metadata/pages'/'00').glob(f'{i:08}.*.json.gz'),reverse=True):
    try:
@@ -21,11 +21,11 @@ def page(i,token):
      print('Reusing saved page',i,flush=True)
      return d,f.stat().st_mtime
    except (ValueError,OSError,EOFError):continue
- body=dict(owner_self=False,page_size=50,page_token=token,source_filter=dict(source='api',operation='exclude'))
+ body=dict(owner_self=False,page_size=50,page_token=token,source_filter=dict(source='api',operation='include' if api else 'exclude'))
  req=u.Request('https://api.worldlabs.ai/api/v1/worlds:list',json.dumps(body).encode(),{'Content-Type':'application/json','Origin':'https://marble.worldlabs.ai'})
  for attempt in range(6):
   try:
-   with u.urlopen(req,timeout=45) as r:return page_data(root,i,r.read())
+   with u.urlopen(req,timeout=45) as r:return page_data(root,i,r.read(),'api_pages' if api else 'pages')
   except err.HTTPError as e:
    print(stamp(time.time()),i,e.code,e.read(120),flush=True)
    if e.code!=429 and e.code<500:raise
@@ -39,12 +39,22 @@ def record(x,t):
  p=g.get('prompt') or {}
  o=x.get('generation_output') or {}
  return dict(id=x['id'],url=f"https://marble.worldlabs.ai/world/{x['id']}",title=x.get('display_name'),creator=a.get('owner_username'),display_name=a.get('owner_display_name'),created=stamp(x.get('created_at')),updated=stamp(x.get('updated_at')),observed=stamp(t),model=g.get('model'),text_prompt=p.get('text_prompt') if isinstance(p,dict) else p,tags=x.get('tags'),preview_urls=o.get('spz_urls'),status=x.get('status'),source=x.get('source'))
-def collect():
+def paused():
+ return Path('work/stop-catalogue').exists() or (root/'PAUSE').exists() or shutil.disk_usage(root).free<3_000_000_000
+
+def collect(api=False):
  db.execute('create table if not exists refreshed(page integer primary key,observed real)')
- i,token=db.execute('SELECT page,token FROM pages ORDER BY page DESC LIMIT 1').fetchone() or (0,'')
+ table='api_pages' if api else 'pages'
+ if api:
+  if not feed_finished(db,'pages'):return
+  db.execute('create table if not exists api_pages(page integer primary key,token text,seen integer,added integer,observed real)')
+ i,token=db.execute(f'SELECT page,token FROM {table} ORDER BY page DESC LIMIT 1').fetchone() or (0,'')
  while not i or token:
+  if paused():return
   i+=1
-  d,t=page(i,token)
+  d,t=page(i,token,api)
+  if api and any(x.get('source')!='api' for x in d['worlds']):
+   raise ValueError('Unexpected source in API listing. Raw page saved for inspection.')
   before=db.total_changes
   with db:
    for x in d['worlds']:
@@ -52,10 +62,11 @@ def collect():
      db.execute('INSERT OR IGNORE INTO worlds VALUES(?,?,?)',(x['id'],x['created_at'],enrich(x,record(x,t))))
    added=db.total_changes-before
    nxt=d.get('next_page_token')
-   if nxt and nxt==token:raise ValueError('repeated token')
-   db.execute('INSERT INTO pages VALUES(?,?,?,?,?)',(i,nxt,len(d['worlds']),added,t))
+   if nxt and (nxt==token or (api and db.execute('select 1 from api_pages where token=?',(nxt,)).fetchone())):
+    raise ValueError('repeated token')
+   db.execute(f'INSERT INTO {table} VALUES(?,?,?,?,?)',(i,nxt,len(d['worlds']),added,t))
   token=nxt
-  if i%10==0 or not token:print(i,added,stamp(t),bool(token),flush=True)
+  if i%10==0 or not token or i==1:print(table,i,added,stamp(t),bool(token),flush=True)
   if i%10==0 or not token or i==1:
    import gzip,csv,os
    with gzip.open(root/'partial.gz','wt',encoding='utf8') as f,open(root/'partial.csv','w',encoding='utf-8-sig',newline='') as c:
@@ -76,14 +87,14 @@ def collect():
       os.replace(tmp,Path('outputs')/name)
     except OSError as e:print('snapshot',e,flush=True)
   from report import report
-  report(db,stamp,t,token)
-  if i>5 and not db.execute('select sum(added) from pages where page>?',(i-5,)).fetchone()[0]:raise RuntimeError('no new records')
-  if Path('work/stop-catalogue').exists() or shutil.disk_usage(root).free<3_000_000_000:
+  report(db,stamp,t,token,api)
+  if not api and i>5 and not db.execute('select sum(added) from pages where page>?',(i-5,)).fetchone()[0]:raise RuntimeError('no new records')
+  if paused():
    print('Catalogue paused',stamp(time.time()),shutil.disk_usage(root).free,flush=True)
    break
-  if token:time.sleep(21)
-  if Path('work/stop-catalogue').exists():break
-  if backfill_page(db,page):time.sleep(21)
+  if token or not api:time.sleep(21)
+  if paused():break
+  if not api and backfill_page(db,page):time.sleep(21)
 
 
 if __name__=='__main__':
@@ -91,6 +102,7 @@ if __name__=='__main__':
  while True:
   try:
    collect()
+   collect(api=True)
    break
   except MemoryError:
    pass
