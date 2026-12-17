@@ -5,6 +5,7 @@
 !/work/
 /work/*
 !/work/archive.py
+!/work/forecast.py
 !/work/catalog.py
 !/work/collect_details.py
 !/work/preserve.py

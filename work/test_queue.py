@@ -21,3 +21,11 @@ for expected,ids in [('priority','cd'),('unclassified','b'),('priority-thumbs','
   table='thumbs' if mode.endswith('-thumbs') else 'downloads'
   db.execute(f'insert into {table}(id,path) values(?,?)',(id,'done'))
 print('All five stages and idle passed')
+for i,model in enumerate(['Marble 0.1-mini','Marble 0.1-plus','marble-1.0-draft','marble-1.0','marble-1.1-plus','marble-1.1']):
+ uid=f'new{i}'
+ db.execute('insert into worlds values(?,?)',(uid,json.dumps(dict(prompt_type='image',model=model))))
+ if i!=4:db.execute('insert into world_details(id,archive_path) values(?,?)',(uid,'saved'))
+assert [x[0] for x in choose(db,db)[1]]==['new5','new3','new2','new1','new0']
+db.execute("insert into world_details(id,archive_path) values('new4','saved')")
+assert [x[0] for x in choose(db,db)[1]][:2]==['new4','new5']
+print('Ready files and model priority passed')

@@ -14,6 +14,22 @@ def setup(db):
   id text primary key, archive_path text, full_res text, mpi text, error text, retry real);
  create index if not exists retry_details on world_details(retry) where retry is not null;''')
 
+rank="case json_extract(record,'$.prompt_type') when 'image' then 0 when 'multi-image' then 0 when 'text' then 2 else 1 end"
+
+def model_queue(src):
+ # The catalogue is append-only. Parse each large JSON record once per run.
+ src.execute('create temp table if not exists file_order(seq integer primary key,id text,kind integer,model text)')
+ order="""kind,
+  case model when 'marble-1.1' then 0 when 'marble-1.1-plus' then 0
+  when 'marble-1.0' then 1 when 'marble-1.0-draft' then 2
+  when 'Marble 0.1-plus' then 3 when 'Marble 0.1-mini' then 4 else 5 end,seq"""
+ src.execute(f"create index if not exists temp.file_priority on file_order({order})")
+ last=src.execute('select coalesce(max(seq),0) from file_order').fetchone()[0]
+ with src:
+  src.execute(f"""insert into file_order select rowid,id,{rank},json_extract(record,'$.model')
+                  from worlds where rowid>?""",(last,))
+ return src.execute(f"select id,kind from file_order order by {order}")
+
 def choose(src,db,*,collect=False):
  t=time.time()
  skip={x[0] for x in db.execute('select id from downloads where path is not null or retry>?',(t,))}
@@ -23,20 +39,24 @@ def choose(src,db,*,collect=False):
  deferred=dict(db.execute('select id,mpi from deferred_text'))
  finished=set() if collect else {x[0] for x in db.execute('select id from thumbs where path is not null or retry>?',(t,))}
  groups=[[],[],[],[],[]]
- rank="case json_extract(record,'$.prompt_type') when 'image' then 0 when 'multi-image' then 0 when 'text' then 2 else 1 end"
- queue=src.execute(f"select id,{rank} as class from worlds order by {rank},rowid")
+ if not collect:
+  ready={r[0] for r in db.execute('select id from world_details where archive_path is not null')}
+ pending=set()
+ queue=src.execute(f"select id,{rank} as class from worlds order by {rank},rowid") if collect else model_queue(src)
  try:
   for id,kind in queue:
    if id in deferred:kind=2
    if id not in skip:
     stage=3 if kind==2 else kind
-    if len(groups[stage])<40:groups[stage].append(id)
+    if not collect and id not in ready:pending.add(stage)
+    elif len(groups[stage])<40:groups[stage].append(id)
    if not collect and id not in finished:
     stage=4 if kind==2 else 2
     if len(groups[stage])<40:groups[stage].append(id)
    if len(groups[0])==40:break
  finally:queue.close()
- for mode,ids in zip(('priority','unclassified','priority-thumbs','text','remaining-thumbs'),groups):
+ for stage,(mode,ids) in enumerate(zip(('priority','unclassified','priority-thumbs','text','remaining-thumbs'),groups)):
+  if not ids and stage in pending:return 'waiting-details',[]
   if not ids:continue
   if collect:return mode,ids
   batch=[]
@@ -68,7 +88,7 @@ def thumbnail(id,args,drive,vols):
   if f.exists():
    data=f.read_bytes()
    return str(f),len(data),hashlib.sha256(data).hexdigest(),validate(data)
- f=next((p for p in choices if shutil.disk_usage(p.anchor).free>10_025_000_000),None)
+ f=next((p for p in choices if p.drive.upper()!='E:' and shutil.disk_usage(p.anchor).free>10_025_000_000),None)
  if f is None:raise RuntimeError('Data drives full')
  def base(d):return ((d or {}).get('generation_output') or {}).get('mpi_url')
  mpi=mpi or base(json.loads(line).get('marble'))

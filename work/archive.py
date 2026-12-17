@@ -12,6 +12,7 @@ import msvcrt
 lock=(home/'archive.lock').open('a+b')
 msvcrt.locking(lock.fileno(),msvcrt.LK_NBLCK,1)
 src=sqlite3.connect((home/'recent.db').as_uri()+'?mode=ro',uri=True,timeout=30)
+src.execute('pragma temp_store=memory')
 db=sqlite3.connect(home/'downloads.sqlite',timeout=30)
 db.execute('create table if not exists downloads(id text primary key,path text,bytes integer,sha256 text,points integer,error text,retry real)')
 from thumb_queue import setup,choose,thumbnail,DeferText
@@ -68,6 +69,7 @@ def retrieve(id,line,mode):
    if r.status!=200 or length<=0:raise ValueError('invalid length')
    with guard:
     for k in vols:
+     if k=='E':continue
      root=drive(k)
      if shutil.disk_usage(root.parent).free-reserved[k]>=10_000_000_000+length+1_000_000:
       folder=root/'splats'/id[:2]
