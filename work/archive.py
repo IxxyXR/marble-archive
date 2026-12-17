@@ -4,7 +4,7 @@ from urllib.request import urlopen
 from urllib.error import HTTPError
 from urllib.parse import urlsplit
 from datetime import datetime,timezone
-from drive_config import vols,drive
+from drive_config import vols,drive,reserve_bytes
 from preserve import feed_finished
 home=drive('E')
 home.mkdir(exist_ok=True)
@@ -69,9 +69,8 @@ def retrieve(id,line,mode):
    if r.status!=200 or length<=0:raise ValueError('invalid length')
    with guard:
     for k in vols:
-     if k=='E':continue
      root=drive(k)
-     if shutil.disk_usage(root.parent).free-reserved[k]>=10_000_000_000+length+1_000_000:
+     if shutil.disk_usage(root.parent).free-reserved[k]>=reserve_bytes(k)+length+1_000_000:
       folder=root/'splats'/id[:2]
       folder.mkdir(exist_ok=True,parents=True)
       file=folder/f'{id}.spz'

@@ -1,7 +1,7 @@
 """Project remaining non-text file storage using the final catalogue export."""
 import csv, shutil, sqlite3
 from collections import Counter
-from drive_config import drive, vols
+from drive_config import drive, vols, reserve_bytes
 
 home = drive('E')
 def readonly(name):
@@ -35,8 +35,8 @@ fallback = sum(done.values()) / len(done)
 needed = sum(count * (sizes[m] / samples[m] if samples[m] else fallback)
              for m, count in remaining.items())
 needed += missing_thumbs * (sum(thumbs.values()) / len(thumbs) if thumbs else 38000)
-free = sum(max(0, shutil.disk_usage(drive(k).parent).free - 10_000_000_000)
-           for k in vols if k != 'E')
+free = sum(max(0, shutil.disk_usage(drive(k).parent).free - reserve_bytes(k))
+           for k in vols)
 older = samples['Marble 0.1-plus'] + samples['Marble 0.1-mini']
 print(f'{total:,} worlds, {older:,} older Plus/Mini samples, {remaining.total():,} non-text SPZs left')
 print(f'Non-text SPZs and thumbnails: {needed/1e9:,.1f} GB needed, {free/1e9:,.1f} GB available, {(free-needed)/1e9:+,.1f} GB margin before sidecars and filesystem overhead')

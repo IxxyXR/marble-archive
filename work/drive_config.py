@@ -12,6 +12,12 @@ if 'E' not in vols or any(not re.fullmatch('[A-Z]', k) or not re.fullmatch('[0-9
                          for k, v in vols.items()):
     raise ValueError('Expected drive letters and eight-digit uppercase volume serial numbers')
 
+# Keep the metadata volume last, regardless of local configuration order.
+vols['E'] = vols.pop('E')
+
+def reserve_bytes(k):
+    return 20_000_000_000 if k == 'E' else 10_000_000_000
+
 def drive(k):
     p=Path(f'{k}:/')
     serial=ct.c_uint()

@@ -83,12 +83,14 @@ def thumbnail(id,args,drive,vols):
  line,path,mpi=args
  roots=[drive(k) for k in vols]
  choices=[root/'splats'/id[:2]/f'{id}.webp' for root in roots]
- if path:choices.sort(key=lambda f:f!=Path(path).with_suffix('.webp'))
+ if path:choices.sort(key=lambda f:(f.drive.upper()=='E:',f!=Path(path).with_suffix('.webp')))
  for f in choices:
   if f.exists():
    data=f.read_bytes()
    return str(f),len(data),hashlib.sha256(data).hexdigest(),validate(data)
- f=next((p for p in choices if p.drive.upper()!='E:' and shutil.disk_usage(p.anchor).free>10_025_000_000),None)
+ from drive_config import reserve_bytes
+ # Both downloader threads can select the same volume before either writes.
+ f=next((p for p in choices if shutil.disk_usage(p.anchor).free>reserve_bytes(p.drive[0].upper())+40_000_000),None)
  if f is None:raise RuntimeError('Data drives full')
  def base(d):return ((d or {}).get('generation_output') or {}).get('mpi_url')
  mpi=mpi or base(json.loads(line).get('marble'))
