@@ -8,6 +8,10 @@ Double-click **Open Marble.cmd** on this PC. The launcher reuses the server at h
 4. The server reads recent.db and downloads.sqlite on E:\MarbleArchive in read-only mode. It refreshes its index about every 90 seconds. Reload the page to see changes while scrolling or using prompt search. No online connection is needed for local files. The app expects the archive's UUID directory layout and matching volume letters.
 5. For a foreground server use `python browser.py --root E:\MarbleArchive --port 8765` in this folder. Stop a foreground server with Ctrl+C.
 
+## Public likes
+
+Choose **Most liked** in the sort menu or **Filters → Marble likes → Liked only** to show worlds with recorded likes. The heart count on the left is a snapshot from Marble. The heart button on the right saves a world in this browser. Choose **All worlds** to include liked worlds awaiting download. A missing count means the catalogue has no positive count recorded.
+
 ## Building a static web copy
 
 1. Prepare a UTF-8 CSV with headers `id,spz,webp` and one public world UUID per row. Give each file's final HTTPS URL or a relative media path. Leave webp empty for placeholders. Leave spz empty to include only the catalogue entry. Use URLs ending in .spz and configure cross-origin access for the web app. Only include work and metadata cleared for publication.

@@ -14,7 +14,7 @@ const paths={
  grid:'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',heart:'M12 21C5 16 2 13 2 8a5.5 5.5 0 0 1 10-3 5.5 5.5 0 0 1 10 3c0 5-3 8-10 13Z',search:'M17 17l5 5M19 11a8 8 0 1 1-16 0 8 8 0 1 1 16 0',shuffle:'M3 6h3c5 0 6 12 12 12h3m-3-3 3 3-3 3M3 18h3q2 0 4-3M14 9q2-3 4-3h3m-3-3 3 3-3 3',box:'M3 7l9-5 9 5v10l-9 5-9-5zM3 7l9 5 9-5m-9 5v10M8 4.5l9 5',image:'M3 4h18v16H3zM3 16l5-5 6 6 3-3 4 4M16 8h.1v.1H16z',pano:'M2 5q10 5 20 0v14q-10-5-20 0zM5 13l4-3 6 4',video:'M2 5h13v14H2zM15 10l7-4v12l-7-4',text:'M5 5V3h14v2M12 3v18M8 21h8','multi-image':'M6 3h15v14H6zM3 7v14h14M6 14l5-5 5 5',tune:'M3 7h4m4 0h10M3 17h10m4 0h4M7 7a2 2 0 1 1 4 0 2 2 0 1 1-4 0M13 17a2 2 0 1 1 4 0 2 2 0 1 1-4 0',sort:'M3 5h13M3 11h9M3 17h5M18 10v11m-4-4 4 4 4-4',list:'M3 5h2m4 0h12M3 12h2m4 0h12M3 19h2m4 0h12',reset:'M3 10a9 9 0 1 1 1 7M3 4v6h6',full:'M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6',link:'M9 15l6-6m-4-2 2-2a5 5 0 0 1 7 7l-3 3m-4 2-2 2a5 5 0 0 1-7-7l3-3',x:'M5 5l14 14M19 5L5 19'}
 function icon(k){const i=el('i');i.innerHTML='<svg viewBox="0 0 24 24"><path d="'+(paths[k]||paths.box)+'"/></svg>';return i}
 document.querySelectorAll('[data-i]').forEach(i=>i.replaceWith(icon(i.dataset.i)))
-const fields=['available','type','model','from','to','author','query','order']
+const fields=['available','type','model','from','to','author','query','order','liked']
 const names={image:'Single image',pano:'Panorama','multi-image':'Multi-image',video:'Video',text:'Text only',unknown:'Unknown'}
 let texts=new Map()
 let rows=[],filtered=[],saved=false,page=1,limit=24,current,local=true,dispose,epoch=0,readied=false
@@ -45,6 +45,13 @@ function card(r){
  const tag=el('span',names[kind(r)]||r[3],'tag');tag.prepend(icon(kind(r)))
  const btn=el('button',null,'like');btn.append(icon('heart'));btn.id='like-'+r[0];btn.title='Toggle saved';btn.classList.toggle('liked',fav.has(r[0]));btn.onclick=e=>{e.stopPropagation();like(r)}
  p.append(tag,btn)
+ if(r[14]>0){
+  const count=el('span',fmt(r[14]),'public-likes')
+  count.prepend(icon('heart'))
+  count.title=r[14]===1?'1 like on Marble':fmt(r[14])+' likes on Marble'
+  count.setAttribute('aria-label',count.title)
+  p.append(count)
+ }
  const line=el('div',null,'line');line.append(el('span',r[2]?'@'+r[2]:'Unknown creator'),el('span',ready(r)?bytes(r[7])||'Available':'Metadata only'))
  const title=el('h3',r[1]);title.title=r[1];cap.append(title,line);c.append(p,cap)
  c.onclick=()=>openWorld(r)
@@ -132,7 +139,7 @@ async function restore(){
  }
  saved=q.has('saved')
  $('all').classList.toggle('active',!saved);$('saved').classList.toggle('active',saved)
- $('extra').hidden=!['creator','model','from','to','prompts'].some(k=>q.has(k))
+ $('extra').hidden=!['creator','model','from','to','prompts','liked'].some(k=>q.has(k))
  $('prompts').checked=q.has('prompts')
  page=Math.max(1,parseInt(q.get('page'),10)||1)
  limit=[24,48,96,192].includes(+q.get('size'))?+q.get('size'):24
@@ -159,12 +166,12 @@ async function loadPrompts(){
  $('query').placeholder=$('prompts').checked?'Title, creator or description':'Search by title or creator'
 }
 function filter(keep=false){
- const [a,t,m,f,to,creator,q,o]=fields.map(k=>$(k).value.trim().toLowerCase())
- filtered=rows.filter(r=>(!saved||fav.has(r[0]))&&(!a||ready(r)===(a==='yes'))&&(!t||kind(r)===t)&&(!m||r[5].toLowerCase()===m)&&(!f||r[6]>=f)&&(!to||r[6]<=to)&&(!creator||r[2].toLowerCase()===creator)&&(!q||[r[1],r[2],r[0],$('prompts').checked?texts.get(r[0]):''].join(' ').toLowerCase().includes(q.replace(/^@/,''))))
- filtered.sort(({new:(a,b)=>b[6].localeCompare(a[6]),old:(a,b)=>a[6].localeCompare(b[6]),large:(a,b)=>b[7]-a[7],small:(a,b)=>(a[7]||Infinity)-(b[7]||Infinity),az:(a,b)=>a[1].localeCompare(b[1])})[o])
+ const [a,t,m,f,to,creator,q,o,liked]=fields.map(k=>$(k).value.trim().toLowerCase())
+ filtered=rows.filter(r=>(!liked||r[14]>0)&&(!saved||fav.has(r[0]))&&(!a||ready(r)===(a==='yes'))&&(!t||kind(r)===t)&&(!m||r[5].toLowerCase()===m)&&(!f||r[6]>=f)&&(!to||r[6]<=to)&&(!creator||r[2].toLowerCase()===creator)&&(!q||[r[1],r[2],r[0],$('prompts').checked?texts.get(r[0]):''].join(' ').toLowerCase().includes(q.replace(/^@/,''))))
+ filtered.sort(({likes:(a,b)=>(b[14]||0)-(a[14]||0),new:(a,b)=>b[6].localeCompare(a[6]),old:(a,b)=>a[6].localeCompare(b[6]),large:(a,b)=>b[7]-a[7],small:(a,b)=>(a[7]||Infinity)-(b[7]||Infinity),az:(a,b)=>a[1].localeCompare(b[1])})[o])
  $('total').textContent=fmt(filtered.length)
- $('clear').hidden=!(a!==(local?'yes':'')||t||m||f||to||creator||q||$('prompts').checked||o!=='new')
- $('more').classList.toggle('on',!!(m||f||to||creator||$("prompts").checked))
+ $('clear').hidden=!(a!==(local?'yes':'')||t||m||f||to||creator||liked||q||$('prompts').checked||o!=='new')
+ $('more').classList.toggle('on',!!(m||f||to||liked||creator||$("prompts").checked))
  $('shuffle').disabled=!filtered.length
  $('radioOpen').disabled=!filtered.some(ready)
  $('radioOpen').title=$('radioOpen').disabled?'No playable worlds in these results':'Play shuffled worlds from these results'

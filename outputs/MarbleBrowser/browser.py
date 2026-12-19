@@ -30,7 +30,10 @@ def pack(rows,local):
     return gzip.compress(json.dumps(dict(local=local,rows=rows),ensure_ascii=False,separators=(',',':')).encode(),compresslevel=2)
 
 def entry(uid,r):
-    return [uid,r.get('title') or 'Untitled',r.get('creator') or r.get('display_name') or '',r.get('prompt_type') or 'unknown',bool(r.get('is_pano')),r.get('model') or '',(r.get('created') or '')[:10],0,0,0,0]
+    likes = ((r.get("marble") or {}).get("stats") or {}).get("like_count") or 0
+    row = [uid,r.get('title') or 'Untitled',r.get('creator') or r.get('display_name') or '',r.get('prompt_type') or 'unknown',bool(r.get('is_pano')),r.get('model') or '',(r.get('created') or '')[:10],0,0,0,0]
+    # Slots 10-13 hold optional viewer assets. Keep unliked rows compact.
+    return row + [0,0,0,likes] if likes else row
 
 def refresh():
     global INDEX,FILES
@@ -52,7 +55,7 @@ def refresh():
                     last=group[-1][0]
             paths={}
             for row in rows.values():
-                row[10:]=[0]  # Reset local derivatives on every index refresh.
+                row[10:14]=[0,0,0,0] if len(row)>14 else [0]  # Reset local derivatives on every index refresh.
             with connect('downloads.sqlite') as db:
                 for table,ext in [('downloads','spz'),('thumbs','webp')]:
                     for uid,p,size in db.execute(f'select id,path,bytes from {table} where path is not null').fetchall():
