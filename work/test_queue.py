@@ -50,3 +50,23 @@ assert mode=='priority' and 'liked-image' not in [uid for uid,_ in batch]
 db.execute("update world_details set full_res='updated' where id='liked-image'")
 assert choose(db,db)[0]=='liked'
 print('Missing URLs left out of both SPZ queues until available')
+
+from thumb_queue import thumbnail_batch
+q=sqlite3.connect(':memory:')
+q.executescript('create table worlds(id text primary key);create table downloads(id text primary key,path);')
+setup(q)
+q.executemany('insert into worlds values(?)',[(uid,) for uid in 'abcdef'])
+q.execute("insert into downloads values('f','f.spz')")
+q.execute("insert into thumbs(id,path) values('a','a.webp')")
+q.execute("insert into thumbs(id,retry) values('b',9999999999)")
+q.execute("insert into world_details(id,mpi) values('c','base')")
+assert thumbnail_batch(q,q,0)==(0,[('f','f.spz',None)])
+q.execute("insert into thumbs(id,path) values('f','f.webp')")
+assert thumbnail_batch(q,q,0,3)==(3,[('c',None,'base')])
+q.execute("insert into downloads values('e','e.spz')")
+assert thumbnail_batch(q,q,3)==(3,[('e','e.spz',None)])
+q.execute("insert into thumbs(id,path) values('e','e.webp')")
+assert thumbnail_batch(q,q,3)==(6,[('d',None,None)])
+q.execute("update thumbs set retry=0 where id='b'")
+assert thumbnail_batch(q,q,6)==(6,[('b',None,None)])
+print('Catalogue thumbnails, SPZ precedence and due retries passed')

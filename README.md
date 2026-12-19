@@ -39,11 +39,11 @@ Only archive and redistribute material you have permission to use. Review metada
 
 ### Prioritising liked worlds
 
-Run `python work/likes.py` after catalogue collection to index positive Marble like counts in the local download database. Re-run it after any catalogue changes. The metadata and file workers check this index before each normal batch and select eligible worlds by descending likes, including text-only worlds. They continue the ordinary five stages when no liked items are ready. The forecast lists liked worlds separately because they overlap the non-text target. Its combined storage margin includes the outstanding liked text-only files.
+Run `python work/likes.py` after catalogue collection to index positive Marble like counts in the local download database. Re-run it after any catalogue changes. The metadata and file workers check this index before each normal batch and select eligible worlds by descending likes, including text-only worlds. They continue the ordinary five stages when no liked items are ready. The forecast lists liked worlds separately because they overlap the non-text target. Its combined storage margin includes outstanding liked text-only splats and thumbnails across the entire catalogue.
 
 ### Optional parallel thumbnails
 
-While the main downloader is saving priority or unclassified SPZs, run `python -u work/collect_thumbs.py --baseline 1428` from the repository root. Replace 1428 with the recent hourly SPZ rate. The worker processes checked downloads in database order, then watches for new ones. It uses local metadata and the existing WebP validation and storage rules.
+While the main downloader is saving priority or unclassified SPZs, run `python -u work/collect_thumbs.py --baseline 1428` from the repository root. Replace 1428 with the recent hourly SPZ rate. The worker checks for downloaded splats missing thumbnails before each batch of up to 60 catalogue entries. It also fetches WebPs for metadata-only and text-only worlds using public URLs from saved metadata. It makes no additional detail API requests. After scanning the catalogue it watches for new downloads and due retries. Restarting skips saved WebPs. In the gallery choose **All worlds** or **Metadata only** to browse these previews. The viewer displays a placeholder when a WebP is unavailable.
 
 Request starts are capped at two per second initially. Every ten minutes, throughput at or above 95% of baseline allows an increase to five per second (via two if recovering from one). Below 90%, the cap halves, rounded down to at least one. HTTP 429 reduces the cap to one and stops new requests for at least 90 seconds, respecting Retry-After. Already issued requests may finish.
 

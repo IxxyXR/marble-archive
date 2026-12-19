@@ -1,4 +1,4 @@
-"""Fetch WebPs only for checked SPZs, alongside the main archive worker."""
+"""Fetch catalogue WebPs, giving newly checked SPZs first priority."""
 import argparse
 from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait as wait_for_tasks
 import msvcrt
@@ -10,7 +10,7 @@ from pathlib import Path
 from urllib.error import HTTPError
 
 from drive_config import drive, vols
-from thumb_queue import thumbnail
+from thumb_queue import MissingThumbnail, thumbnail, thumbnail_batch
 
 
 def retry_delay(value):
@@ -96,27 +96,20 @@ def main(baseline):
                 continue
             row = next(rows, None)
             if row is None:
-                # Short reads so the other workers can commit while requests are in flight.
-                rows = db.execute("""
-                    select d.rowid,d.id,d.path,w.mpi from downloads d
-                    left join thumbs t on d.id=t.id left join world_details w on d.id=w.id
-                    where d.rowid>? and d.path is not null and t.path is null
-                    and coalesce(t.retry,0)<=unixepoch() order by d.rowid limit 500
-                """, (cursor,)).fetchall()
-                if not rows:
-                    rows = iter(())
-                    if pending:
-                        done, _ = wait_for_tasks(pending)
-                        for future in done:
-                            yield pending.pop(future), future
-                    flush()
-                    cursor = 0
+                # A newly downloaded SPZ might also be in the catalogue batch.
+                # Finish and checkpoint it before looking for new priority work.
+                if pending:
+                    done, _ = wait_for_tasks(pending)
+                    for future in done:
+                        yield pending.pop(future), future
+                flush()
+                cursor, batch_rows = thumbnail_batch(db, src, cursor)
+                rows = iter(batch_rows)
+                if not batch_rows:
                     report('Checking for new SPZs and due retries')
                     next_request = time.monotonic() + 15
-                    continue
-                rows = iter(rows)
                 continue
-            cursor, uid, path, mpi = row
+            uid, path, mpi = row
             record = None if mpi else src.execute('select record from worlds where id=?', (uid,)).fetchone()
             args = (record[0] if record else '{}', path, mpi)
             next_request = time.monotonic() + 1 / rate
@@ -148,7 +141,9 @@ def main(baseline):
             except Exception as exc:
                 if isinstance(exc, OSError) and exc.errno == 28:
                     raise
-                failures += 1
+                # Missing metadata is local and does not indicate CDN trouble.
+                if not isinstance(exc, MissingThumbnail):
+                    failures += 1
                 if isinstance(exc, HTTPError) and (exc.code == 429 or exc.headers.get('Retry-After')):
                     wait = retry_delay(exc.headers.get('Retry-After'))
                     rate = 1

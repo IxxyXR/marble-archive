@@ -6,6 +6,7 @@ from urllib.parse import urlsplit
 from PIL import Image
 
 class DeferText(Exception):pass
+class MissingThumbnail(ValueError):pass
 
 # This is a local metadata result, not a failed CDN request.
 NO_FULL_RES = 'ValueError no public full_res SPZ'
@@ -117,7 +118,7 @@ def thumbnail(id,args,drive,vols):
  if not mpi and path:
   m=json.loads(Path(path).with_suffix('.json').read_bytes())
   mpi=base(m.get('marble_detail'))
- if not mpi or not mpi.startswith('https://cdn.marble.worldlabs.ai/'):raise ValueError('No public thumbnail base URL')
+ if not mpi or not mpi.startswith('https://cdn.marble.worldlabs.ai/'):raise MissingThumbnail('No public thumbnail base URL')
  with urlopen(f"{mpi.rstrip('/')}/thumbnail.webp",timeout=45) as r:
   data=r.read(20_000_001)
   if r.status!=200 or len(data)>20_000_000:raise ValueError('Invalid response')
@@ -127,3 +128,38 @@ def thumbnail(id,args,drive,vols):
  temp.write_bytes(data)
  temp.rename(f)
  return str(f),len(data),hashlib.sha256(data).hexdigest(),size
+
+
+def thumbnail_batch(db, src, cursor, limit=60):
+    """Drain checked files first, then resume a bounded scan of the catalogue."""
+    rows = db.execute("""
+        select d.id,d.path,w.mpi from downloads d
+        left join thumbs t on d.id=t.id left join world_details w on d.id=w.id
+        where d.path is not null and t.path is null and coalesce(t.retry,0)<=unixepoch()
+        order by d.rowid limit ?
+    """, (limit,)).fetchall()
+    if rows:
+        return cursor, rows
+
+    # Keep the catalogue read separate so its large pages never lock downloads.
+    # Start from zero on restart. Existing checkpoints skip previously saved WebPs.
+    while True:
+        page = src.execute('select rowid,id from worlds where rowid>? order by rowid limit ?',
+                           (cursor, limit)).fetchall()
+        if not page:
+            # Revisit expired failures even when no new catalogue rows arrive.
+            rows = db.execute("""
+                select t.id,d.path,w.mpi from thumbs t
+                left join downloads d on d.id=t.id left join world_details w on w.id=t.id
+                where t.path is null and t.retry<=unixepoch() order by t.retry limit ?
+            """, (limit,)).fetchall()
+            return cursor, rows
+        cursor = page[-1][0]
+        ids = [uid for _,uid in page]
+        marks = ','.join('?' for _ in ids)
+        skip = {r[0] for r in db.execute(f"""
+            select id from thumbs where id in ({marks}) and (path is not null or retry>unixepoch())
+        """, ids)}
+        if len(skip) < len(ids):
+            mpi = dict(db.execute(f'select id,mpi from world_details where id in ({marks})', ids))
+            return cursor, [(uid, None, mpi.get(uid)) for uid in ids if uid not in skip]

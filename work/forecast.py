@@ -51,7 +51,10 @@ if rows != total:
 fallback = sum(done.values()) / len(done)
 needed = sum(count * (sizes[m] / samples[m] if samples[m] else fallback)
              for m, count in remaining.items())
-needed += missing_thumbs * (sum(thumbs.values()) / len(thumbs) if thumbs else 38000)
+thumb_mean = sum(thumbs.values()) / len(thumbs) if thumbs else 38000
+needed += missing_thumbs * thumb_mean
+other_thumbs = (total - len(thumbs) - missing_thumbs) * thumb_mean
+print(f'Catalogue thumbnails: {len(thumbs):,}/{total:,} ({len(thumbs)/total:.2%}), {(total-len(thumbs))*thumb_mean/1e9:,.1f} GB remaining')
 free = sum(max(0, shutil.disk_usage(drive(k).parent).free - reserve_bytes(k))
            for k in vols)
 older = samples['Marble 0.1-plus'] + samples['Marble 0.1-mini']
@@ -66,6 +69,8 @@ print(f'Non-text SPZs and thumbnails: {needed/1e9:,.1f} GB needed, {free/1e9:,.1
 
 if liked:
     additional = sum(n * (sizes[m] / samples[m] if samples[m] else fallback) for m,n in extra.items())
-    additional += len(liked_text - thumbs.keys()) * (sum(thumbs.values()) / len(thumbs) if thumbs else 38000)
     print(f'Liked SPZs: {len(liked & done.keys()):,}/{len(liked):,}, including {len(liked_text & done.keys()):,}/{len(liked_text):,} text-only')
-    print(f'Additional liked text-only files: {additional/1e9:,.1f} GB remaining, combined margin {(free-needed-additional)/1e9:+,.1f} GB before overhead')
+    print(f'Additional liked text-only SPZs: {additional/1e9:,.1f} GB remaining')
+else:
+    additional = 0
+print(f'All text-only thumbnails: {other_thumbs/1e9:,.1f} GB remaining, combined margin {(free-needed-additional-other_thumbs)/1e9:+,.1f} GB before overhead')
