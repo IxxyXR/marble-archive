@@ -55,6 +55,21 @@ def main(baseline):
     start, initial = time.monotonic(), count()
     next_request = last_report = start
     report('Starting')
+    # Files are validated and renamed before checkpointing. After a crash
+    # thumbnail() will reuse any file that did not make the last batch.
+    batch = []
+    last_flush = start
+
+    def flush():
+        nonlocal last_flush
+        if batch:
+            with db:
+                db.executemany("""insert or replace into thumbs
+                    select ?,?,?,?,?,?,? where not exists
+                    (select 1 from thumbs where id=? and path is not null)""", batch)
+            batch.clear()
+            last_flush = time.monotonic()
+
     def completed(pool):
         nonlocal next_request
         pending = {}
@@ -68,10 +83,12 @@ def main(baseline):
             if pending:
                 timeout = None if stopping or len(pending) >= 6 else max(0, delay)
                 done, _ = wait_for_tasks(pending, timeout=timeout, return_when=FIRST_COMPLETED)
+                for future in done:
+                    yield pending.pop(future), future
                 if done:
-                    for future in done:
-                        yield pending.pop(future), future
                     continue
+                # A timeout already consumed the delay before the next start.
+                delay = 0
             if stopping:
                 return
             if delay > 0:
@@ -92,6 +109,7 @@ def main(baseline):
                         done, _ = wait_for_tasks(pending)
                         for future in done:
                             yield pending.pop(future), future
+                    flush()
                     cursor = 0
                     report('Checking for new SPZs and due retries')
                     next_request = time.monotonic() + 15
@@ -140,14 +158,14 @@ def main(baseline):
                 error = f'{type(exc).__name__} {str(exc)[:80]}'
                 report(f'{uid} {error}')
                 values = (None, None, None, None, error, time.time() + max(wait, 3600))
-            with db:
-                db.execute("""insert or replace into thumbs
-                    select ?,?,?,?,?,?,? where not exists
-                    (select 1 from thumbs where id=? and path is not null)""", (uid, *values, uid))
+            batch.append((uid, *values, uid))
+            if len(batch) >= 20 or wait or time.monotonic() - last_flush >= 10:
+                flush()
             if wait:
                 report(f'Backoff {wait:.0f}s')
                 next_request = max(next_request, time.monotonic() + wait)
                 start, initial = next_request, count()
+    flush()
     report('Paused or handed back to main queue')
 
 
