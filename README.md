@@ -36,3 +36,11 @@ The scripts under `work/` maintain an existing Windows archive. They assume its 
 6. Run `python work/test_queue.py` to check ordering without accessing the network or real archive. Run maintenance scripts from the repository root. Create `work/pause-files` to stop only splat and thumbnail downloads while catalogue and detail collection continue. Remove that flag and restart `work/archive.py` to resume from checkpoints. Create `work/pause-archive-only` to stop the collector and downloader after current requests or `work/stop-catalogue` to stop the catalogue.
 
 Only archive and redistribute material you have permission to use. Review metadata before publishing. The viewer includes the [PlayCanvas license](outputs/MarbleBrowser/site/PLAYCANVAS-LICENSE.txt).
+
+### Optional parallel thumbnails
+
+While the main downloader is saving priority or unclassified SPZs, run `python -u work/collect_thumbs.py --baseline 1428` from the repository root. Replace 1428 with the recent hourly SPZ rate. The worker processes checked downloads in database order, then watches for new ones. It uses local metadata and the existing WebP validation and storage rules.
+
+Request starts are capped at two per second initially. Every ten minutes, throughput at or above 95% of baseline allows an increase to five per second (via two if recovering from one). Below 90%, the cap halves, rounded down to at least one. HTTP 429 reduces the cap to one and stops new requests for at least 90 seconds, respecting Retry-After. Already issued requests may finish.
+
+See `outputs/Thumb-status.txt` for the current cap and progress. Create `work/pause-thumbs` to stop just this worker. Shared file pauses also apply. Remove the pause flag and rerun the command to resume. The independent worker exits when the main downloader reaches its thumbnail or text stages.

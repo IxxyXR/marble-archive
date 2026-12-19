@@ -13,6 +13,7 @@
 !/work/drive_config.py
 !/work/drives.example.json
 !/work/thumb_queue.py
+!/work/collect_thumbs.py
 !/work/test_queue.py
 !/outputs/
 /outputs/*
