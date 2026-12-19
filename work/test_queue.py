@@ -29,3 +29,17 @@ assert [x[0] for x in choose(db,db)[1]]==['new5','new3','new2','new1','new0']
 db.execute("insert into world_details(id,archive_path) values('new4','saved')")
 assert [x[0] for x in choose(db,db)[1]][:2]==['new4','new5']
 print('Ready files and model priority passed')
+
+from likes import build
+for uid,n in [('liked-image',2),('liked-text',11),('liked-waiting',17)]:
+ record={'prompt_type':'image' if n==2 else 'text','marble':{'stats':{'like_count':n}}}
+ db.execute('insert into worlds values(?,?)',(uid,json.dumps(record)))
+ if n<17:db.execute('insert into world_details(id,archive_path) values(?,?)',(uid,'saved'))
+assert build(db,db)==3
+assert choose(db,db,collect=True)==('liked',['liked-waiting'])
+mode,batch=choose(db,db)
+assert mode=='liked' and [uid for uid,_ in batch]==['liked-text','liked-image']
+db.execute("insert into downloads values('liked-text','saved',null)")
+db.execute("insert into downloads values('liked-image',null,9999999999)")
+assert choose(db,db)[0]=='priority'
+print('Liked priority, text inclusion, retries and fallback passed')

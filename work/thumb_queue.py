@@ -9,6 +9,7 @@ class DeferText(Exception):pass
 
 def setup(db):
  db.executescript('''create table if not exists thumbs(id text primary key,path text,bytes integer,sha256 text,dimensions text,error text,retry real);
+ create table if not exists public_likes(id text primary key, likes integer not null);
  create table if not exists deferred_text(id text primary key, mpi text);
  create table if not exists world_details(
   id text primary key, archive_path text, full_res text, mpi text, error text, retry real);
@@ -32,6 +33,17 @@ def model_queue(src):
 
 def choose(src,db,*,collect=False):
  t=time.time()
+ # Keep the lightweight liked pass independent of the full model index.
+ # Continue ordinary work if no liked items are ready yet.
+ condition = 'w.archive_path is null' if collect else 'w.archive_path is not null'
+ liked = db.execute(f"""select l.id,w.archive_path from public_likes l
+     left join downloads d on d.id=l.id left join world_details w on w.id=l.id
+     where d.path is null and coalesce(d.retry,0)<=? and coalesce(w.retry,0)<=?
+     and {condition} order by l.likes desc,l.rowid limit 40""",(t,t)).fetchall()
+ if liked:
+  if collect:return 'liked',[uid for uid,_ in liked]
+  return 'liked',[(uid,(src.execute('select record from worlds where id=?',(uid,)).fetchone()[0],path))
+                  for uid,path in liked]
  skip={x[0] for x in db.execute('select id from downloads where path is not null or retry>?',(t,))}
  skip.update(x[0] for x in db.execute('select id from world_details where retry>?',(t,)))
  if collect:

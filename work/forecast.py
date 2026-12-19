@@ -11,6 +11,10 @@ total = readonly('recent.db').execute('select count(*) from worlds').fetchone()[
 db = readonly('downloads.sqlite')
 # Read a consistent snapshot, releasing the lock before scanning the CSV.
 db.execute('begin')
+liked = {r[0] for r in db.execute('select id from public_likes')} if db.execute(
+    "select 1 from sqlite_master where type='table' and name='public_likes'").fetchone() else set()
+liked_text = set()
+extra = Counter()
 done = dict(db.execute('select id,bytes from downloads where path is not null'))
 deferred = {row[0] for row in db.execute('select id from deferred_text')}
 thumbs = dict(db.execute('select id,bytes from thumbs where path is not null'))
@@ -29,6 +33,10 @@ with (home/'Public-worlds.csv').open(encoding='utf-8-sig', newline='') as stream
         uid, model = row['id'], row['model']
         all_details += uid in details
         if row['prompt_type'] == 'text' or uid in deferred:
+            if uid in liked:
+                liked_text.add(uid)
+                if uid not in done:
+                    extra[model] += 1
             continue
         nontext_details += uid in details
         missing_thumbs += uid not in thumbs
@@ -55,3 +63,9 @@ for label, count, goal in [('Non-text SPZs', samples.total(), target),
         print(f'{label}: {count:,}/{goal:,} ({count/goal:.2%})')
 print(f'{older:,} older Plus/Mini samples, {remaining.total():,} non-text SPZs left')
 print(f'Non-text SPZs and thumbnails: {needed/1e9:,.1f} GB needed, {free/1e9:,.1f} GB available, {(free-needed)/1e9:+,.1f} GB margin before sidecars and filesystem overhead')
+
+if liked:
+    additional = sum(n * (sizes[m] / samples[m] if samples[m] else fallback) for m,n in extra.items())
+    additional += len(liked_text - thumbs.keys()) * (sum(thumbs.values()) / len(thumbs) if thumbs else 38000)
+    print(f'Liked SPZs: {len(liked & done.keys()):,}/{len(liked):,}, including {len(liked_text & done.keys()):,}/{len(liked_text):,} text-only')
+    print(f'Additional liked text-only files: {additional/1e9:,.1f} GB remaining, combined margin {(free-needed-additional)/1e9:+,.1f} GB before overhead')

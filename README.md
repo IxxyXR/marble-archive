@@ -37,6 +37,10 @@ The scripts under `work/` maintain an existing Windows archive. They assume its 
 
 Only archive and redistribute material you have permission to use. Review metadata before publishing. The viewer includes the [PlayCanvas license](outputs/MarbleBrowser/site/PLAYCANVAS-LICENSE.txt).
 
+### Prioritising liked worlds
+
+Run `python work/likes.py` after catalogue collection to index positive Marble like counts in the local download database. Re-run it after any catalogue changes. The metadata and file workers check this index before each normal batch and select eligible worlds by descending likes, including text-only worlds. They continue the ordinary five stages when no liked items are ready. The forecast lists liked worlds separately because they overlap the non-text target. Its combined storage margin includes the outstanding liked text-only files.
+
 ### Optional parallel thumbnails
 
 While the main downloader is saving priority or unclassified SPZs, run `python -u work/collect_thumbs.py --baseline 1428` from the repository root. Replace 1428 with the recent hourly SPZ rate. The worker processes checked downloads in database order, then watches for new ones. It uses local metadata and the existing WebP validation and storage rules.
