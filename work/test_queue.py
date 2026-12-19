@@ -1,12 +1,12 @@
-from thumb_queue import setup,choose
+from thumb_queue import setup,choose,NO_FULL_RES
 import sqlite3,json
 db=sqlite3.connect(':memory:')
-db.executescript('create table worlds(id text primary key,record);create table downloads(id text primary key,path,retry);')
+db.executescript('create table worlds(id text primary key,record);create table downloads(id text primary key,path,retry,error);')
 setup(db)
 for id,t in [('a','text'),('b',None),('c','image'),('d','multi-image'),('e',None),('f','text')]:
  db.execute('insert into worlds values(?,?)',(id,json.dumps(dict(prompt_type=t))))
 db.execute("insert into deferred_text values('e','mpi')")
-db.execute("insert into downloads values('f','old.spz',null)")
+db.execute("insert into downloads(id,path,retry) values('f','old.spz',null)")
 assert choose(db,db,collect=True)==('priority',['c','d'])
 assert choose(db,db)==('waiting-details',[])
 db.execute("insert into world_details(id,archive_path) values('a','a.json.gz')")
@@ -39,7 +39,14 @@ assert build(db,db)==3
 assert choose(db,db,collect=True)==('liked',['liked-waiting'])
 mode,batch=choose(db,db)
 assert mode=='liked' and [uid for uid,_ in batch]==['liked-text','liked-image']
-db.execute("insert into downloads values('liked-text','saved',null)")
-db.execute("insert into downloads values('liked-image',null,9999999999)")
+db.execute("insert into downloads(id,path,retry) values('liked-text','saved',null)")
+db.execute("insert into downloads(id,path,retry) values('liked-image',null,9999999999)")
 assert choose(db,db)[0]=='priority'
 print('Liked priority, text inclusion, retries and fallback passed')
+
+db.execute("update downloads set error=?,retry=0 where id='liked-image'",(NO_FULL_RES,))
+mode,batch=choose(db,db)
+assert mode=='priority' and 'liked-image' not in [uid for uid,_ in batch]
+db.execute("update world_details set full_res='updated' where id='liked-image'")
+assert choose(db,db)[0]=='liked'
+print('Missing URLs left out of both SPZ queues until available')

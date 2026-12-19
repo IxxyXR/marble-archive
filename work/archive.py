@@ -15,7 +15,7 @@ src=sqlite3.connect((home/'recent.db').as_uri()+'?mode=ro',uri=True,timeout=30)
 src.execute('pragma temp_store=memory')
 db=sqlite3.connect(home/'downloads.sqlite',timeout=30)
 db.execute('create table if not exists downloads(id text primary key,path text,bytes integer,sha256 text,points integer,error text,retry real)')
-from thumb_queue import setup,choose,thumbnail,DeferText
+from thumb_queue import setup,choose,thumbnail,DeferText,NO_FULL_RES
 setup(db)
 guard=threading.Lock()
 reserved={k:0 for k in vols}
@@ -155,8 +155,9 @@ with cf.ThreadPoolExecutor(2) as pool:
      raise
     except Exception as e:
      if mode.endswith('-thumbs') and isinstance(e,HTTPError) and e.code==429:time.sleep(max(90,int(e.headers.get('Retry-After','0'))))
-     failures+=1
      error=f'{type(e).__name__} {str(e)[:80]}'
+     # Reading a sidecar without a public SPZ URL never contacted the CDN.
+     if error!=NO_FULL_RES:failures+=1
      print(now(),id,error,flush=True)
      results=(None,None,None,None,error,time.time()+3600)
     checkpoint(f'insert or replace into {table} values(?,?,?,?,?,?,?)',(id,*results))

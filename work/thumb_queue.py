@@ -7,6 +7,9 @@ from PIL import Image
 
 class DeferText(Exception):pass
 
+# This is a local metadata result, not a failed CDN request.
+NO_FULL_RES = 'ValueError no public full_res SPZ'
+
 def setup(db):
  db.executescript('''create table if not exists thumbs(id text primary key,path text,bytes integer,sha256 text,dimensions text,error text,retry real);
  create table if not exists public_likes(id text primary key, likes integer not null);
@@ -39,7 +42,8 @@ def choose(src,db,*,collect=False):
  liked = db.execute(f"""select l.id,w.archive_path from public_likes l
      left join downloads d on d.id=l.id left join world_details w on w.id=l.id
      where d.path is null and coalesce(d.retry,0)<=? and coalesce(w.retry,0)<=?
-     and {condition} order by l.likes desc,l.rowid limit 40""",(t,t)).fetchall()
+     and not (coalesce(d.error,'')=? and coalesce(w.full_res,'')='')
+     and {condition} order by l.likes desc,l.rowid limit 40""",(t,t,NO_FULL_RES)).fetchall()
  if liked:
   if collect:return 'liked',[uid for uid,_ in liked]
   return 'liked',[(uid,(src.execute('select record from worlds where id=?',(uid,)).fetchone()[0],path))
@@ -52,6 +56,10 @@ def choose(src,db,*,collect=False):
  finished=set() if collect else {x[0] for x in db.execute('select id from thumbs where path is not null or retry>?',(t,))}
  groups=[[],[],[],[],[]]
  if not collect:
+  # Do not reopen the same missing-URL sidecar every hour. A new URL
+  # makes the world eligible again. Thumbnails remain independent.
+  skip.update(r[0] for r in db.execute("""select d.id from downloads d
+      join world_details w using(id) where d.error=? and coalesce(w.full_res,'')=''""",(NO_FULL_RES,)))
   ready={r[0] for r in db.execute('select id from world_details where archive_path is not null')}
  pending=set()
  queue=src.execute(f"select id,{rank} as class from worlds order by {rank},rowid") if collect else model_queue(src)
