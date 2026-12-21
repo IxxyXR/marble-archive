@@ -9,7 +9,7 @@ from email.utils import parsedate_to_datetime
 from pathlib import Path
 from urllib.error import HTTPError
 
-from drive_config import drive, vols
+from drive_config import drive
 from thumb_queue import MissingThumbnail, thumbnail, thumbnail_batch
 
 
@@ -113,7 +113,7 @@ def main(baseline):
             record = None if mpi else src.execute('select record from worlds where id=?', (uid,)).fetchone()
             args = (record[0] if record else '{}', path, mpi)
             next_request = time.monotonic() + 1 / rate
-            pending[pool.submit(thumbnail, uid, args, drive, vols)] = uid
+            pending[pool.submit(thumbnail, uid, args)] = uid
 
     with ThreadPoolExecutor(max_workers=6) as pool:
         for uid, task in completed(pool):

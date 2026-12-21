@@ -4,7 +4,7 @@ from urllib.request import urlopen
 from urllib.error import HTTPError
 from urllib.parse import urlsplit
 from datetime import datetime,timezone
-from drive_config import vols,drive,reserve_bytes
+from drive_config import vols,drive,reserve_bytes,destinations
 from preserve import feed_finished
 home=drive('E')
 home.mkdir(exist_ok=True)
@@ -39,11 +39,11 @@ def checkpoint(sql,values):
    delay=min(30,delay*2)
 def retrieve(id,line,mode):
  global after
- if mode.endswith('-thumbs'):return thumbnail(id,line,drive,vols)
+ if mode.endswith('-thumbs'):return thumbnail(id,line)
  assert str(uuid.UUID(id))==id
  with guard:
-  for k in vols:
-   folder=drive(k)/'splats'/id[:2]
+  for k,root in destinations():
+   folder=root/'splats'/id[:2]
    file=folder/f'{id}.spz'
    if file.exists() and file.with_suffix('.json').exists():
     m=json.loads(file.with_suffix('.json').read_text(encoding='utf8'))
@@ -68,8 +68,7 @@ def retrieve(id,line,mode):
    length=int(r.headers['Content-Length'])
    if r.status!=200 or length<=0:raise ValueError('invalid length')
    with guard:
-    for k in vols:
-     root=drive(k)
+    for k,root in destinations():
      if shutil.disk_usage(root.parent).free-reserved[k]>=reserve_bytes(k)+length+1_000_000:
       folder=root/'splats'/id[:2]
       folder.mkdir(exist_ok=True,parents=True)

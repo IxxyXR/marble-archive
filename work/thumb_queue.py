@@ -99,17 +99,17 @@ def validate(data):
   im.load()
   return f'{im.width}x{im.height}'
 
-def thumbnail(id,args,drive,vols):
+def thumbnail(id,args):
  assert str(uuid.UUID(id))==id
  line,path,mpi=args
- roots=[drive(k) for k in vols]
+ from drive_config import destinations, reserve_bytes
+ roots=[root for _,root in destinations()]
  choices=[root/'splats'/id[:2]/f'{id}.webp' for root in roots]
- if path:choices.sort(key=lambda f:(f.drive.upper()=='E:',f!=Path(path).with_suffix('.webp')))
+ if path:choices.sort(key=lambda f:f!=Path(path).with_suffix('.webp'))
  for f in choices:
   if f.exists():
    data=f.read_bytes()
    return str(f),len(data),hashlib.sha256(data).hexdigest(),validate(data)
- from drive_config import reserve_bytes
  # Both downloader threads can select the same volume before either writes.
  f=next((p for p in choices if shutil.disk_usage(p.anchor).free>reserve_bytes(p.drive[0].upper())+40_000_000),None)
  if f is None:raise RuntimeError('Data drives full')
