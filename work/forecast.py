@@ -1,7 +1,7 @@
 """Project remaining non-text file storage using the final catalogue export."""
 import csv, shutil, sqlite3
 from collections import Counter
-from drive_config import drive, vols, reserve_bytes
+from drive_config import drive, destinations, reserve_bytes
 
 home = drive('E')
 def readonly(name):
@@ -15,6 +15,7 @@ liked = {r[0] for r in db.execute('select id from public_likes')} if db.execute(
     "select 1 from sqlite_master where type='table' and name='public_likes'").fetchone() else set()
 liked_text = set()
 extra = Counter()
+other_text = Counter()
 done = dict(db.execute('select id,bytes from downloads where path is not null'))
 deferred = {row[0] for row in db.execute('select id from deferred_text')}
 thumbs = dict(db.execute('select id,bytes from thumbs where path is not null'))
@@ -37,6 +38,8 @@ with (home/'Public-worlds.csv').open(encoding='utf-8-sig', newline='') as stream
                 liked_text.add(uid)
                 if uid not in done:
                     extra[model] += 1
+            elif uid not in done:
+                other_text[model] += 1
             continue
         nontext_details += uid in details
         missing_thumbs += uid not in thumbs
@@ -55,8 +58,8 @@ thumb_mean = sum(thumbs.values()) / len(thumbs) if thumbs else 38000
 needed += missing_thumbs * thumb_mean
 other_thumbs = (total - len(thumbs) - missing_thumbs) * thumb_mean
 print(f'Catalogue thumbnails: {len(thumbs):,}/{total:,} ({len(thumbs)/total:.2%}), {(total-len(thumbs))*thumb_mean/1e9:,.1f} GB remaining')
-free = sum(max(0, shutil.disk_usage(drive(k).parent).free - reserve_bytes(k))
-           for k in vols)
+free = sum(max(0, shutil.disk_usage(root.parent).free - reserve_bytes(k))
+           for k,root in destinations())
 older = samples['Marble 0.1-plus'] + samples['Marble 0.1-mini']
 target = samples.total() + remaining.total()
 for label, count, goal in [('Non-text SPZs', samples.total(), target),
@@ -74,3 +77,6 @@ if liked:
 else:
     additional = 0
 print(f'All text-only thumbnails: {other_thumbs/1e9:,.1f} GB remaining, combined margin {(free-needed-additional-other_thumbs)/1e9:+,.1f} GB before overhead')
+text_bytes = sum(n * (sizes[m] / samples[m] if samples[m] else fallback) for m,n in other_text.items())
+all_needed = needed + additional + other_thumbs + text_bytes
+print(f'Including {other_text.total():,} other text-only SPZs: {all_needed/1e9:,.1f} GB needed, {(free-all_needed)/1e9:+,.1f} GB margin before overhead')
