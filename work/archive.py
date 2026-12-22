@@ -105,6 +105,11 @@ def status(state):
  except MemoryError:
   # Downloads are already checkpointed. Retry reporting on the next batch.
   print(now(),'Low memory: skipped status update',flush=True)
+ except sqlite3.OperationalError as e:
+  # Only the optional report may be skipped. Checkpoint errors remain fatal.
+  if (getattr(e,'sqlite_errorcode',0) & 255) not in (sqlite3.SQLITE_IOERR,sqlite3.SQLITE_BUSY,sqlite3.SQLITE_LOCKED):
+   raise
+  print(now(),f'Skipped status update: {e}',flush=True)
 def write_status(state):
  n,b,errs=db.execute('select count(path),coalesce(sum(bytes),0),count(error) from downloads').fetchone()
  msg=f'{now()}  {state}\n{n:,} checked SPZs, {b/1e9:.3f} GB, {errs:,} outstanding errors.\n'
