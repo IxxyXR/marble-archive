@@ -46,6 +46,12 @@ Run `python work/likes.py` after catalogue collection to index positive Marble l
 
 While the main downloader is saving priority or unclassified SPZs, run `python -u work/collect_thumbs.py --baseline 1428` from the repository root. Replace 1428 with the recent hourly SPZ rate. The worker checks for downloaded splats missing thumbnails before each batch of up to 60 catalogue entries. It also fetches WebPs for metadata-only and text-only worlds using public URLs from saved metadata. It makes no additional detail API requests. After scanning the catalogue it watches for new downloads and due retries. Restarting skips saved WebPs. In the gallery choose **All worlds** or **Metadata only** to browse these previews. The viewer displays a placeholder when a WebP is unavailable.
 
+### Optional 100k splats
+
+After exporting the full catalogue and collecting public details, run `python -u work/collect_100k.py` alongside the main downloader. It reads saved metadata, checks the compressed SPZs and records paths, point counts and SHA-256 hashes in `downloads.sqlite` under `splats_100k`. Files go in `MarbleArchive/splats-100k/<prefix>/<id>.spz`. The original splats and metadata stay in place.
+
+Starting this worker enables a priority rule in `archive.py`. Restart any older main worker to pick it up. The main queue waits before full-resolution text-only downloads until every catalogue entry has had a 100k attempt. Missing URLs and scheduled retries do not block the next stage. Use `work/pause-100k` to pause this worker or `work/pause-files` to pause all file workers. Remove the flag and relaunch paused workers to resume. Check `outputs/100k-status.txt` and `python work/forecast.py` for progress and space estimates.
+
 Request starts are capped at two per second initially. Every ten minutes, throughput at or above 95% of baseline allows an increase to five per second (via two if recovering from one). Below 90%, the cap halves, rounded down to at least one. HTTP 429 reduces the cap to one and stops new requests for at least 90 seconds, respecting Retry-After. Already issued requests may finish.
 
 See `outputs/Thumb-status.txt` for the current cap and progress. Create `work/pause-thumbs` to stop just this worker. Shared file pauses also apply. Remove the pause flag and rerun the command to resume. The independent worker exits when the main downloader reaches its thumbnail or text stages.

@@ -126,10 +126,23 @@ def write_status(state):
  (home/'status.txt').write_text(msg)
  Path('outputs/Download-status.txt').write_text(msg)
 failures=0
+def waiting_for_100k():
+ if not db.execute("select 1 from sqlite_master where type='table' and name='splats_100k'").fetchone():
+  return False
+ # Allow retries to run independently. Missing URLs must not block full-res work.
+ total=src.execute('select count(*) from worlds').fetchone()[0]
+ attempted=db.execute('select count(*) from splats_100k').fetchone()[0]
+ return attempted<total
+
 with cf.ThreadPoolExecutor(2) as pool:
  while not stop():
   try:
    mode,batch=choose(src,db)
+   while mode=='text' and not stop() and waiting_for_100k():
+    status('Waiting for initial 100k pass before full-resolution text')
+    for _ in range(60):
+     if stop():break
+     time.sleep(1)
   except MemoryError:
    print(now(),'Low memory: retrying queue selection in 60 seconds',flush=True)
    time.sleep(60)

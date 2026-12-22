@@ -15,6 +15,7 @@
 !/work/drives.example.json
 !/work/thumb_queue.py
 !/work/collect_thumbs.py
+!/work/collect_100k.py
 !/work/test_queue.py
 !/outputs/
 /outputs/*
