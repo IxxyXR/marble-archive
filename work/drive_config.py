@@ -21,10 +21,19 @@ if 'E' not in vols or any(not re.fullmatch('[A-Z]', k) or not re.fullmatch('[0-9
                          for k, v in vols.items()):
     raise ValueError('Expected drive letters and eight-digit uppercase volume serial numbers')
 
-# Use the metadata volume after local data drives, then mapped shares.
-vols['E'] = vols.pop('E')
-for k in shares:
-    vols[k] = vols.pop(k)
+# Operators can set a local destination order, including a local drive
+# that should only be used after the network shares.
+order_file = config.with_name('drives.order.local.json')
+if order_file.is_file():
+    order = json.loads(order_file.read_text(encoding='utf-8-sig'))
+    if (not isinstance(order, list) or any(not isinstance(k, str) for k in order)
+            or len(order) != len(vols) or set(order) != set(vols)):
+        raise ValueError('List every configured drive once in drives.order.local.json')
+    vols = {k: vols[k] for k in order}
+else:
+    vols['E'] = vols.pop('E')
+    for k in shares:
+        vols[k] = vols.pop(k)
 
 def reserve_bytes(k):
     return 20_000_000_000 if k == 'E' else 10_000_000_000
