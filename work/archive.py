@@ -21,7 +21,7 @@ guard=threading.Lock()
 reserved={k:0 for k in vols}
 after=0
 def stop():
- return any(p.exists() for p in (home/'PAUSE',Path('work/pause-downloads'),Path('work/pause-archive-only'),Path('work/pause-files')))
+ return any(p.exists() for p in (home/'PAUSE',Path('work/pause-downloads'),Path('work/pause-archive-only'),Path('work/pause-files'),Path('work/pause-full-size')))
 def now():return datetime.now(timezone.utc).isoformat(timespec='seconds')
 def checkpoint(sql,values):
  # A reader can block COMMIT after the file has already been saved.
