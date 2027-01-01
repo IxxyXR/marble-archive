@@ -52,6 +52,12 @@ Use `--sample` to expand the pilot, up to 50,000 thumbnails. Use `--reuse` to su
 
 `python work/audit_dedupe_geometry.py calibration-pairs.csv geometry.csv` checks saved 100k payloads and measures distances in their stored coordinates. Use these measurements to investigate pairs. Judge near duplicates by corresponding rendered views at the resolution you intend to preserve.
 
+### Compare the sample against the catalogue
+
+Run `python -u work/dedupe_catalogue.py` from the repository root with the same environment and model as the pilot. The defaults use the 25,000-world pilot in `outputs/dedupe-pilot-25000`. The worker reuses its embeddings, checkpoints the remaining thumbnails and compares each readable pilot world against the full local index. Rerun the same command to resume. Use `--retry-unreadable` if a drive that was unavailable has come back.
+
+The index, status, summary and `pilot-vs-catalogue.csv` are stored in `outputs/dedupe-catalogue`. The summary counts worlds with matches at each thumbnail cutoff, including worlds with an already saved full-resolution neighbour. These are screening counts for the sampled worlds. Confirm apparent duplicates visually before using the results to choose a keeper.
+
 ### Optional parallel thumbnails
 
 While the main downloader is saving priority or unclassified SPZs, run `python -u work/collect_thumbs.py --baseline 1428` from the repository root. Replace 1428 with the recent hourly SPZ rate. The worker checks for downloaded splats missing thumbnails before each batch of up to 60 catalogue entries. It also fetches WebPs for metadata-only and text-only worlds using public URLs from saved metadata. It makes no additional detail API requests. After scanning the catalogue it watches for new downloads and due retries. Restarting skips saved WebPs. In the gallery choose **All worlds** or **Metadata only** to browse these previews. The viewer displays a placeholder when a WebP is unavailable.

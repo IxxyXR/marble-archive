@@ -18,6 +18,7 @@
 !/work/collect_100k.py
 !/work/test_queue.py
 !/work/dedupe_pilot.py
+!/work/dedupe_catalogue.py
 !/work/audit_dedupe_geometry.py
 !/outputs/
 /outputs/*

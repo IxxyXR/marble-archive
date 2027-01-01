@@ -73,16 +73,20 @@ def sqlite_sample_key(world_id, seed):
     return value ^ (value >> 16)
 
 
+def read_thumbnail(path):
+    with Image.open(path) as source:
+        image = ImageOps.exif_transpose(source).convert("RGB")
+        gray = image.convert("L").resize((32, 32), Image.Resampling.LANCZOS)
+        coeff = dctn(np.asarray(gray, dtype=np.float32), norm="ortho")[:8, :8].ravel()[1:]
+        phash = int.from_bytes(np.packbits(coeff > np.median(coeff)).tobytes())
+        pixels = np.asarray(image.resize((224, 224), Image.Resampling.BICUBIC), dtype=np.float32)
+        pixels = ((pixels / 255 - MEAN) / STD).transpose(2, 0, 1)
+        return phash, pixels
+
+
 def thumbnail(world):
     try:
-        with Image.open(world.path) as source:
-            image = ImageOps.exif_transpose(source).convert("RGB")
-            gray = image.convert("L").resize((32, 32), Image.Resampling.LANCZOS)
-            coeff = dctn(np.asarray(gray, dtype=np.float32), norm="ortho")[:8, :8].ravel()[1:]
-            phash = int.from_bytes(np.packbits(coeff > np.median(coeff)).tobytes())
-            pixels = np.asarray(image.resize((224, 224), Image.Resampling.BICUBIC), dtype=np.float32)
-            pixels = ((pixels / 255 - MEAN) / STD).transpose(2, 0, 1)
-            return world, phash, pixels
+        return world, *read_thumbnail(world.path)
     except OSError:
         return world, None, None
 
