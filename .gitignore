@@ -23,6 +23,7 @@
 !/outputs/MarbleBrowser/
 /outputs/MarbleBrowser/*
 !/outputs/MarbleBrowser/browser.py
+!/outputs/MarbleBrowser/catalogue.py
 !/outputs/MarbleBrowser/launch.py
 !/outputs/MarbleBrowser/Open Marble.cmd
 !/outputs/MarbleBrowser/README.md

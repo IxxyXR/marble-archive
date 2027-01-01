@@ -2,12 +2,14 @@
 import argparse, csv, gzip, json, mimetypes, os, re, shutil, sqlite3, threading, time
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 from pathlib import Path
-from urllib.parse import urlsplit
+from urllib.parse import parse_qs, urlsplit
 from contextlib import closing
+from catalogue import Catalogue
 
 SITE = Path(__file__).resolve().parent/'site'
 ROOT = Path('E:/MarbleArchive')
 INDEX = b''
+CATALOGUE = None
 FILES = {}
 PROMPTS = {}
 GUID = r'[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}'
@@ -36,7 +38,7 @@ def entry(uid,r):
     return row + [0,0,0,likes] if likes else row
 
 def refresh():
-    global INDEX,FILES
+    global INDEX,FILES,CATALOGUE
     rows={}
     last=0
     while True:
@@ -95,6 +97,7 @@ def refresh():
                     row[13]=path.stat().st_size
                     paths[path.name]=path
             FILES=paths
+            CATALOGUE=Catalogue(rows.values(),PROMPTS.values())
             INDEX=pack(list(rows.values()),True)
             time.sleep(90)
         except Exception as e:
@@ -118,6 +121,23 @@ class Handler(BaseHTTPRequestHandler):
     diagnostic_lock=threading.Lock()
     last_report=0
     def do_POST(self):
+        if urlsplit(self.path).path=='/catalogue.json':
+            if self.headers.get('Host','').split(':')[0] not in ('127.0.0.1','localhost'):
+                return self.send_error(403)
+            if self.headers.get_content_type()!='application/json' or 'Transfer-Encoding' in self.headers:
+                return self.send_error(415)
+            try:
+                size=int(self.headers.get('Content-Length','0'))
+                if not 0<size<=1_000_000:return self.send_error(413)
+                self.connection.settimeout(5)
+                ids=json.loads(self.rfile.read(size))
+                if not isinstance(ids,list) or any(not isinstance(uid,str) or not re.fullmatch(GUID,uid) for uid in ids):
+                    return self.send_error(400)
+                return self.send_catalogue(frozenset(ids))
+            except (ValueError,TimeoutError):
+                return self.send_error(400)
+            except (ConnectionError,BrokenPipeError):
+                return
         if (not self.diagnostic_log or self.path!='/diagnostics'
                 or self.headers.get('Host','').split(':')[0] not in ('127.0.0.1','localhost')):
             return self.send_error(404)
@@ -148,6 +168,16 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
 
     def log_message(self,*args):pass
+    def send_catalogue(self,saved=None):
+        snapshot=CATALOGUE
+        if snapshot is None:return self.send_error(503)
+        try:
+            params=parse_qs(urlsplit(self.path).query,keep_blank_values=True,max_num_fields=20)
+            data=snapshot.query(params,saved)
+        except ValueError:
+            return self.send_error(400)
+        encoded=json.dumps(data,ensure_ascii=False,separators=(',',':')).encode()
+        return self.send(gzip.compress(encoded,compresslevel=2),'application/json',True)
     def send(self,data,mime,compressed=False):
         self.send_response(200)
         self.send_header('Content-Type',mime)
@@ -192,6 +222,7 @@ class Handler(BaseHTTPRequestHandler):
         try:
             if self.headers.get('Host','').split(':')[0] not in ('127.0.0.1','localhost'):return self.send_error(403)
             key=urlsplit(self.path).path.lstrip('/') or 'index.html'
+            if key=='catalogue.json':return self.send_catalogue()
             if key=='prompts.json':
                 chunks=list(PROMPTS.values())
                 self.send_response(200)
@@ -212,7 +243,7 @@ class Handler(BaseHTTPRequestHandler):
             if m:
                 r=detail(m[1])
                 if r:return self.send(json.dumps(r).encode(),'application/json')
-            if key=='ready' and INDEX:return self.send(b'MarbleBrowser','text/plain')
+            if key=='ready' and CATALOGUE is not None:return self.send(b'MarbleBrowser','text/plain')
             if key.startswith('media/') and key[6:] in FILES:
                 p=FILES[key[6:]]
                 with p.open('rb') as f:

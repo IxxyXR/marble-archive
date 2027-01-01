@@ -18,6 +18,7 @@ const fields=['available','type','model','from','to','author','query','order','l
 const names={image:'Single image',pano:'Panorama','multi-image':'Multi-image',video:'Video',text:'Text only',unknown:'Unknown'}
 let texts=new Map()
 let rows=[],filtered=[],saved=false,page=1,limit=24,current,local=true,dispose,epoch=0,readied=false
+let paged=true,matchCount=0,hasPlayable=false,pageRequest,worldOffset=-1
 const fav=new Set(JSON.parse(localStorage.marbleSaved||'[]'))
 const fmt=n=>n.toLocaleString('en-GB'),bytes=n=>n?(n/1e6).toFixed(1)+' MB':'',kind=r=>r[4]?'pano':r[3]
 const media=(r,k)=>local?'media/'+r[0]+(k?'.webp':'.spz'):r[10][k]
@@ -58,7 +59,27 @@ function card(r){
  c.onkeydown=e=>{if(e.target===c&&e.key==='Enter')openWorld(r)}
  return c
 }
-const pageCount=()=>Math.max(1,Math.ceil(filtered.length/limit))
+const resultCount=()=>paged?matchCount:filtered.length
+const pageCount=()=>Math.max(1,Math.ceil(resultCount()/limit))
+function catalogueParams(){
+ const params=new URLSearchParams({page,size:limit})
+ for(const id of fields)params.set(id==='author'?'creator':id,$(id).value)
+ if($('prompts').checked)params.set('prompts','1')
+ return params
+}
+async function catalogue(params, {signal, favourites=false}={}){
+ const response=await fetch('catalogue.json?'+params,favourites?{
+  method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify([...fav]),signal
+ }:{signal,cache:'no-cache'})
+ if(!response.ok)throw Object.assign(Error('Catalogue unavailable'),{status:response.status})
+ if(!response.headers.get('Content-Type')?.includes('application/json'))throw Object.assign(Error('Static archive'),{status:404})
+ return response.json()
+}
+async function worldById(id){
+ if(!id)return
+ if(!paged)return rows.find(row=>row[0]===id)
+ return (await catalogue(new URLSearchParams({mode:'world',id}))).row
+}
 function syncURL(push=false){
  const q=new URLSearchParams()
  if(diagnose)q.set('diagnose','1')
@@ -79,19 +100,25 @@ function turn(n){
  if(n===page||n<1||n>pageCount())return
  clearTimeout(timer)
  page=n
- render(true)
+ if(paged)filter(true,true)
+ else render(true)
  window.scrollTo(0,0)
 }
 function pager(node,first,last){
  node.replaceChildren()
- node.hidden=!filtered.length
+ node.hidden=!resultCount()
  if(node.hidden)return
- const range=el('span',fmt(first+1)+'–'+fmt(last)+' of '+fmt(filtered.length))
+ const range=el('span',fmt(first+1)+'–'+fmt(last)+' of '+fmt(resultCount()))
  range.setAttribute('aria-live','polite')
  const select=el('select')
  select.setAttribute('aria-label','Worlds per page')
  for(const n of [24,48,96,192])select.add(new Option(n+' per page',n,false,n===limit))
- select.onchange=()=>{limit=+select.value;page=1+Math.floor(first/limit);render(true);window.scrollTo(0,0)}
+ select.onchange=()=>{
+  limit=+select.value;page=1+Math.floor(first/limit)
+  if(paged)filter(true,true)
+  else render(true)
+  window.scrollTo(0,0)
+ }
  const controls=el('div',null,'numbers')
  const total=pageCount()
  function button(label,n,title){
@@ -102,11 +129,9 @@ function pager(node,first,last){
  }
  button('‹',page-1,'Previous page')
  const start=Math.max(2,Math.min(page-1,total-3))
- for(let n=1;n<=total;n++){
-  if(n!==1&&n!==total&&(n<start||n>start+2)){
-   if(n===2||n===start+3)controls.append(el('span','…'))
-   continue
-  }
+ const numbers=[...new Set([1,...[start,start+1,start+2].filter(n=>n<total),total])]
+ for(const [index,n] of numbers.entries()){
+  if(index&&n-numbers[index-1]>1)controls.append(el('span','…'))
   button(fmt(n),n,'Page '+n)
  }
  button('›',page+1,'Next page')
@@ -120,20 +145,21 @@ function pager(node,first,last){
 }
 function render(push=false){
  page=Math.min(pageCount(),Math.max(1,page))
- const first=(page-1)*limit,last=Math.min(first+limit,filtered.length)
+ const first=(page-1)*limit,last=Math.min(first+limit,resultCount())
  paint.disconnect()
- $('cards').replaceChildren(...filtered.slice(first,last).map(card))
- $('tail').hidden=!!filtered.length
+ $('cards').replaceChildren(...(paged?filtered:filtered.slice(first,last)).map(card))
+ $('tail').hidden=!!resultCount()
  $('tail').textContent=saved&&!fav.size?'Save worlds with the heart button to find them here.':'No matching worlds. Try adjusting the filters.'
  for(const key of ['pagesTop','pagesBottom'])pager($(key),first,last)
  syncURL(push)
 }
-async function restore(){
+async function restore(initial=false){
  clearTimeout(timer)
  const q=new URLSearchParams(location.search)
  for(const k of fields){
   const value=q.get(k==='author'?'creator':k)
   const def=k==='available'?(local&&!q.get('creator')?.trim()?'yes':''):k==='order'?'new':''
+  if(paged&&k==='model'&&value&&!Array.from($(k).options).some(option=>option.value===value))$(k).add(new Option(value,value))
   $(k).value=value??def
   if($(k).selectedIndex===-1)$(k).value=def
  }
@@ -144,18 +170,18 @@ async function restore(){
  page=Math.max(1,parseInt(q.get('page'),10)||1)
  limit=[24,48,96,192].includes(+q.get('size'))?+q.get('size'):24
  await loadPrompts()
- filter(true)
+ return filter(true,false,initial)
 }
 window.addEventListener('popstate',async()=>{
  if($('radio').open)$('radio').close()
  if($('world').open)$('world').close()
  await restore()
- if(location.hash)openWorld(rows.find(r=>r[0]===location.hash.slice(1)))
+ if(location.hash)openWorld(await worldById(location.hash.slice(1)).catch(()=>null))
 })
 $('prompts').onchange=async()=>{await loadPrompts();filter()}
 async function loadPrompts(){
 
- if($('prompts').checked&&texts.size<rows.length){
+ if(!paged&&$('prompts').checked&&texts.size<rows.length){
   $('scope').textContent='Loading descriptions…'
   try{
    const result=await fetch('prompts.json')
@@ -165,18 +191,47 @@ async function loadPrompts(){
  }
  $('query').placeholder=$('prompts').checked?'Title, creator or description':'Search by title or creator'
 }
-function filter(keep=false){
+function updateResults(){
+ const [a,t,m,f,to,creator,q,o,liked]=fields.map(k=>$(k).value.trim().toLowerCase())
+ $('total').textContent=fmt(resultCount())
+ $('clear').hidden=!(a!==(local?'yes':'')||t||m||f||to||creator||liked||q||$('prompts').checked||o!=='new')
+ $('more').classList.toggle('on',!!(m||f||to||liked||creator||$('prompts').checked))
+ $('shuffle').disabled=!resultCount()
+ $('radioOpen').disabled=!(paged?hasPlayable:filtered.some(ready))
+ $('radioOpen').title=$('radioOpen').disabled?'No playable worlds in these results':'Play shuffled worlds from these results'
+}
+async function filter(keep=false,push=false,initial=false){
+ if(!keep)page=1
+ if(paged){
+  pageRequest?.abort()
+  const request=new AbortController()
+  pageRequest=request
+  $('cards').setAttribute('aria-busy','true')
+  try{
+   const data=await catalogue(catalogueParams(),{signal:request.signal,favourites:saved})
+   if(request.signal.aborted)return
+   filtered=data.rows;matchCount=data.count;hasPlayable=data.playable;page=data.page
+   const models=new Set(Array.from($('model').options,option=>option.value))
+   for(const model of data.models)if(!models.has(model))$('model').add(new Option(model,model))
+   $('stats').textContent=fmt(data.downloaded)+' downloaded  ·  '+fmt(data.total)+' catalogued'
+   $('source').lastChild.textContent='Local archive'
+  }catch(error){
+   if(request.signal.aborted)return
+   if(initial)throw error
+   $('stats').textContent='Could not load this page. Try again.'
+   return
+  }finally{
+   if(pageRequest===request)$('cards').removeAttribute('aria-busy')
+  }
+  updateResults()
+  render(push)
+  return
+ }
  const [a,t,m,f,to,creator,q,o,liked]=fields.map(k=>$(k).value.trim().toLowerCase())
  filtered=rows.filter(r=>(!liked||r[14]>0)&&(!saved||fav.has(r[0]))&&(!a||ready(r)===(a==='yes'))&&(!t||kind(r)===t)&&(!m||r[5].toLowerCase()===m)&&(!f||r[6]>=f)&&(!to||r[6]<=to)&&(!creator||r[2].toLowerCase()===creator)&&(!q||[r[1],r[2],r[0],$('prompts').checked?texts.get(r[0]):''].join(' ').toLowerCase().includes(q.replace(/^@/,''))))
  filtered.sort(({likes:(a,b)=>(b[14]||0)-(a[14]||0),new:(a,b)=>b[6].localeCompare(a[6]),old:(a,b)=>a[6].localeCompare(b[6]),large:(a,b)=>b[7]-a[7],small:(a,b)=>(a[7]||Infinity)-(b[7]||Infinity),az:(a,b)=>a[1].localeCompare(b[1])})[o])
- $('total').textContent=fmt(filtered.length)
- $('clear').hidden=!(a!==(local?'yes':'')||t||m||f||to||creator||liked||q||$('prompts').checked||o!=='new')
- $('more').classList.toggle('on',!!(m||f||to||liked||creator||$("prompts").checked))
- $('shuffle').disabled=!filtered.length
- $('radioOpen').disabled=!filtered.some(ready)
- $('radioOpen').title=$('radioOpen').disabled?'No playable worlds in these results':'Play shuffled worlds from these results'
- if(!keep)page=1
- render()
+ updateResults()
+ render(push)
 }
 let timer
 fields.forEach(k=>$(k).oninput=()=>{clearTimeout(timer);timer=setTimeout(filter,100)})
@@ -185,13 +240,33 @@ $('clear').onclick=clear
 $('more').onclick=()=>{$('extra').hidden=!$('extra').hidden;$('more').setAttribute('aria-expanded',!$('extra').hidden)}
 for(const k of ['all','saved'])$(k).onclick=()=>{saved=k==='saved';$('all').classList.toggle('active',!saved);$('saved').classList.toggle('active',saved);clear();if(saved){$('available').value='';filter()}}
 for(const k of ['grid','list'])$(k).onclick=()=>{$('cards').classList.toggle('rows',k==='list');$('list').classList.toggle('on',k==='list');$('grid').classList.toggle('on',k==='grid')}
-$('shuffle').onclick=()=>openWorld(filtered[Math.floor(Math.random()*filtered.length)])
+$('shuffle').onclick=async()=>{
+ if(!paged)return openWorld(filtered[Math.floor(Math.random()*filtered.length)])
+ const params=catalogueParams()
+ params.set('mode','random')
+ try{
+  const {row,offset}=await catalogue(params,{favourites:saved})
+  openWorld(row,offset)
+ }
+ catch{$('stats').textContent='Could not load a random world. Try again.'}
+}
 $('close').onclick=()=>$('world').close()
 $('world').onclose=()=>{epoch++;dispose?.();dispose=null;current=null;history.replaceState(null,'',location.pathname+location.search);if(saved)filter(true)}
 $('save').onclick=()=>like(current)
 $('share').onclick=async()=>{try{await navigator.clipboard.writeText(location.href);$('share').textContent='✓';setTimeout(()=>$('share').replaceChildren(icon('link')),1200)}catch{prompt('World URL',location.href)}}
 $('full').onclick=()=>document.fullscreenElement?document.exitFullscreen():$('stage').requestFullscreen()
-function step(n){const i=filtered.indexOf(current);if(filtered[i+n])openWorld(filtered[i+n])}
+async function step(n){
+ if(!paged){const i=filtered.indexOf(current);if(filtered[i+n])openWorld(filtered[i+n]);return}
+ const offset=worldOffset+n
+ if(worldOffset<0||offset<0||offset>=matchCount)return
+ const params=catalogueParams()
+ params.set('mode','position');params.set('offset',offset)
+ const ticket=epoch
+ try{
+  const {row}=await catalogue(params,{favourites:saved})
+  if(ticket===epoch)openWorld(row,offset)
+ }catch{if(ticket===epoch)$('state').textContent='Could not load the next world. Try again.'}
+}
 $('prev').onclick=()=>step(-1);$('next').onclick=()=>step(1)
 window.addEventListener('keydown',e=>{
  if($('radio').open)return
@@ -215,8 +290,9 @@ engine.add(nativeOption)
 const requested=new URLSearchParams(location.search).get('renderer')
 let preferred=Array.from(engine.options).some(o=>o.value===requested)?requested:null
 engine.onchange=()=>{preferred=engine.value;syncURL(false);if(current)openWorld(current)}
-function showComparison(){
- const scene=local&&rows.find(r=>r[0]==='c5b843eb-23f7-4bd6-8a11-30f8fca7fefd'&&r[10]&&r[11])
+async function showComparison(){
+ const world=local&&await worldById('c5b843eb-23f7-4bd6-8a11-30f8fca7fefd').catch(()=>null)
+ const scene=world?.[10]&&world?.[11]&&world
  $('lodTest').hidden=!scene
  if(!scene)return
  $('lodTitle').textContent=scene[1]
@@ -236,15 +312,23 @@ function creatorLink(name,label){
  link.href='?'+new URLSearchParams({creator:name})
  return link
 }
-function appendRelated(info,r){
+async function appendRelated(info,r,ticket){
  const name=r[2]?.trim()
  if(!name)return
- const key=name.toLowerCase()
- const worlds=rows.filter(row=>row[2]?.toLowerCase()===key)
- if(worlds.length<2)return
+ let count,examples
+ if(paged){
+  try{
+   const data=await catalogue(new URLSearchParams({mode:'related',creator:name,id:r[0]}))
+   count=data.count;examples=data.rows
+  }catch{return}
+ }else{
+  const worlds=rows.filter(row=>row[2]?.toLowerCase()===name.toLowerCase())
+  count=worlds.length
+  const others=worlds.filter(row=>row[0]!==r[0])
+  examples=others.filter(ready).concat(others.filter(row=>!ready(row))).slice(0,3)
+ }
+ if(ticket!==epoch||count<2)return
  info.append(el('h4','More from this creator'))
- const others=worlds.filter(row=>row[0]!==r[0])
- const examples=others.filter(ready).concat(others.filter(row=>!ready(row))).slice(0,3)
  for(const row of examples){
   const b=el('button',null,'related')
   const preview=el('span',null,'relatedPreview')
@@ -260,9 +344,9 @@ function appendRelated(info,r){
   b.onclick=()=>openWorld(row)
   info.append(b)
  }
- info.append(creatorLink(name,'View all '+fmt(worlds.length)+' worlds by '+name+' →'))
+ info.append(creatorLink(name,'View all '+fmt(count)+' worlds by '+name+' →'))
 }
-function openWorld(r){
+function openWorld(r,offset){
  if(!r)return
  dispose?.();dispose=null
  current=r;const ticket=++epoch,info=$('info'),stage=$('scene')
@@ -284,8 +368,20 @@ function openWorld(r){
  $('sogControls').hidden=!streamed
  if(!$('world').open)$('world').showModal()
  history.replaceState(null,'','#'+r[0])
- const i=filtered.indexOf(r)
- $('prev').disabled=i<=0;$('next').disabled=i<0||i===filtered.length-1
+ const i=filtered.findIndex(row=>row[0]===r[0])
+ worldOffset=paged?(offset??(i<0?-1:(page-1)*limit+i)):i
+ function navigation(){
+  $('prev').disabled=worldOffset<=0
+  $('next').disabled=worldOffset<0||worldOffset===resultCount()-1
+ }
+ navigation()
+ if(paged&&worldOffset<0){
+  const params=catalogueParams()
+  params.set('mode','locate');params.set('id',r[0])
+  catalogue(params,{favourites:saved}).then(({offset})=>{
+   if(ticket===epoch){worldOffset=offset;navigation()}
+  }).catch(()=>{})
+ }
  $('save').classList.toggle('liked',fav.has(r[0]))
  info.replaceChildren(el('h2',r[1]));stage.replaceChildren()
  if(r[2])info.append(creatorLink(r[2],'@'+r[2]+' ↗'))
@@ -311,7 +407,7 @@ function openWorld(r){
   details.ontoggle=()=>{if(details.open&&!details.querySelector('pre'))details.append(el('pre',JSON.stringify(d,null,2)))}
   info.append(details)
  }).catch(()=>{if(ticket===epoch)info.append(el('p','Could not load metadata.'))})
- .finally(()=>{if(ticket===epoch)appendRelated(info,r)})
+ .finally(()=>appendRelated(info,r,ticket))
  $('compare').hidden=!ready(r);$('rates').textContent=''
  $('playbar').hidden=true
  info.parentNode.scrollTop=0
@@ -337,6 +433,19 @@ function openWorld(r){
 }
 async function load(){
  try{
+  if(paged){
+   try{
+    await restore(true)
+    $('favcount').textContent=fav.size||''
+    readied=true
+    if(diagnose)showComparison()
+    if(location.hash)openWorld(await worldById(location.hash.slice(1)).catch(()=>null))
+    return
+   }catch(error){
+    if(![404,405,501].includes(error.status))throw error
+    paged=false
+   }
+  }
   const response=await fetch('index.json',{cache:'no-cache'})
   if(!response.ok)throw Error('Catalogue unavailable')
   const data=await response.json()
@@ -356,17 +465,29 @@ async function load(){
  }catch(e){$('source').lastChild.textContent='Reconnecting…';if(!readied)$('stats').textContent='Waiting for the catalogue…';setTimeout(load,5000)}
 }
 load()
-setInterval(()=>{if(local&&readied&&!$('radio').open&&!document.hidden&&!$('world').open&&scrollY<100)load()},120000)
+setInterval(()=>{
+ if(local&&readied&&!$('radio').open&&!document.hidden&&!$('world').open&&scrollY<100){
+  if(paged)filter(true)
+  else load()
+ }
+},120000)
 
 $('radioOpen').onclick=async()=>{
  clearTimeout(timer)
- filter(true)
- const playlist=filtered.filter(ready)
- if(!playlist.length)return
  $('radioOpen').disabled=true
  try{
+  let playlist
+  if(paged){
+   const params=catalogueParams()
+   params.set('mode','radio')
+   playlist=(await catalogue(params,{favourites:saved})).rows
+  }else{
+   await filter(true)
+   playlist=filtered.filter(ready)
+  }
+  if(!playlist.length)return
   const {radio}=await import('./radio.js')
   radio({playlist,media,like,fav,icon,openWorld,exit:()=>{if(saved)filter(true)}})
  }catch(error){$('stats').textContent='Radio unavailable · '+error.message}
- finally{$('radioOpen').disabled=!filtered.some(ready)}
+ finally{$('radioOpen').disabled=!(paged?hasPlayable:filtered.some(ready))}
 }

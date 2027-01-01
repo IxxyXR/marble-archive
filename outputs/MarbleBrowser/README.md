@@ -3,7 +3,7 @@
 Double-click **Open Marble.cmd** on this PC. The launcher reuses the server at http://127.0.0.1:8765/ or starts it in the background. The server listens only on this computer. The archive workers are independent.
 
 1. The default view shows downloaded worlds. Choose **All worlds** to include catalogue entries awaiting downloads. Each decorative landscape labelled Placeholder stands in for a missing thumbnail. Thumbnails appear as the downloader records them.
-2. Use / for search. Filters includes optional prompt search, which loads a larger local search index. Single image and Panorama are separate categories. Saved worlds use browser local storage, tied to this address and browser profile.
+2. Use / for search. The live viewer requests one page at a time and runs filters and optional prompt search on the archive server. Single image and Panorama are separate categories. Saved worlds use browser local storage, tied to this address and browser profile.
 3. Click a world to render the full SPZ. Drag to look, scroll to travel, use WASD to move and Q/E to descend or ascend. Shift increases speed. Arrow keys switch worlds. Escape closes the viewer. The reset button returns to the origin. Local links only work on a computer serving the same archive.
 4. The server reads recent.db and downloads.sqlite on E:\MarbleArchive in read-only mode. It refreshes its index about every 90 seconds. Reload the page to see changes while scrolling or using prompt search. No online connection is needed for local files. The app expects the archive's UUID directory layout and matching volume letters.
 5. For a foreground server use `python browser.py --root E:\MarbleArchive --port 8765` in this folder. Stop a foreground server with Ctrl+C.
