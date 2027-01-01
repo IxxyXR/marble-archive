@@ -48,6 +48,10 @@ Run `python work/dedupe_pilot.py --archive E:/MarbleArchive --model path/to/mode
 
 Open `outputs/dedupe-pilot/review.html` to inspect suggested matches. The directory also contains the candidate CSV, embeddings and a summary. Estimated deferred bytes use the sample median full-resolution file size. Thumbnail similarity is evidence for review. Verify the 3D scenes before using the candidates to change preservation priorities. The pilot opens both SQLite indexes read-only.
 
+Use `--sample` to expand the pilot, up to 50,000 thumbnails. Use `--reuse` to supply embeddings from a previous run with the same archive and model. Use `--analyse-only` with the original sample size and seed to repeat the report from saved embeddings.
+
+`python work/audit_dedupe_geometry.py calibration-pairs.csv geometry.csv` checks saved 100k payloads and measures distances in their stored coordinates. Use these measurements to investigate pairs. Judge near duplicates by corresponding rendered views at the resolution you intend to preserve.
+
 ### Optional parallel thumbnails
 
 While the main downloader is saving priority or unclassified SPZs, run `python -u work/collect_thumbs.py --baseline 1428` from the repository root. Replace 1428 with the recent hourly SPZ rate. The worker checks for downloaded splats missing thumbnails before each batch of up to 60 catalogue entries. It also fetches WebPs for metadata-only and text-only worlds using public URLs from saved metadata. It makes no additional detail API requests. After scanning the catalogue it watches for new downloads and due retries. Restarting skips saved WebPs. In the gallery choose **All worlds** or **Metadata only** to browse these previews. The viewer displays a placeholder when a WebP is unavailable.

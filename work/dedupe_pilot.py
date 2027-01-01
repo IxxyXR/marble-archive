@@ -2,6 +2,7 @@
 
 import argparse
 import base64
+from collections import defaultdict
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import closing
 from dataclasses import dataclass
@@ -90,41 +91,85 @@ MEAN = np.array([0.485, 0.456, 0.406], dtype=np.float32)
 STD = np.array([0.229, 0.224, 0.225], dtype=np.float32)
 
 
-def encode(worlds, model, output, batch_size):
+def encode(worlds, model, output, batch_size, reuse=None):
     options = ort.SessionOptions()
     options.intra_op_num_threads = 6
     session = ort.InferenceSession(str(model), sess_options=options, providers=["CPUExecutionProvider"])
     seen, hashes, vectors, missing = [], [], [], []
+    cached = {}
+    if reuse:
+        with np.load(reuse, allow_pickle=False) as data:
+            cached = dict(zip(data['ids'], zip(data['phashes'], data['embeddings']), strict=True))
     start = time.monotonic()
     with ThreadPoolExecutor(max_workers=8) as pool:
         for offset in range(0, len(worlds), batch_size):
+            group = worlds[offset:offset + batch_size]
             batch = []
-            for world, phash, pixels in pool.map(thumbnail, worlds[offset:offset + batch_size]):
-                if pixels is None:
-                    missing.append(world.id)
-                    continue
-                seen.append(world)
-                hashes.append(phash)
-                batch.append(pixels)
+            decoded = iter(pool.map(thumbnail, (world for world in group if world.id not in cached)))
+            entries = []
+            for world in group:
+                previous = cached.get(world.id)
+                if previous is not None:
+                    phash, vector = previous
+                    entries.append((world, phash, vector))
+                else:
+                    _, phash, pixels = next(decoded)
+                    if pixels is None:
+                        missing.append(world.id)
+                        continue
+                    entries.append((world, phash, None))
+                    batch.append(pixels)
+            fresh = iter(())
             if batch:
                 tokens = session.run(None, {"pixel_values": np.stack(batch)})[0][:, 0, :]
-                vectors.append(tokens / np.linalg.norm(tokens, axis=1, keepdims=True))
+                fresh = iter(tokens / np.linalg.norm(tokens, axis=1, keepdims=True))
+            for world, phash, vector in entries:
+                seen.append(world)
+                hashes.append(int(phash))
+                vectors.append(next(fresh) if vector is None else vector)
             if (offset // batch_size + 1) % 25 == 0 or offset + batch_size >= len(worlds):
                 print(f"Embedded {len(seen):,} thumbnails in {time.monotonic() - start:.0f}s; "
                       f"{len(missing)} unreadable", flush=True)
     if not vectors:
         raise SystemExit("No sampled thumbnails could be read. Check the archive drives.")
-    features = np.concatenate(vectors)
+    features = np.stack(vectors)
     np.savez(output / "embeddings.npz", ids=[world.id for world in seen],
              embeddings=features, phashes=np.array(hashes, dtype=np.uint64), missing=missing)
     return seen, hashes, features
 
 
-def candidate_groups(worlds, hashes, similarity, cutoff, hash_limit):
+def find_neighbours(features, hashes, cutoff, hash_limit):
+    """Keep strong candidates and each thumbnail's nearest neighbour."""
+    size = len(features)
+    nearest = np.empty(size, dtype=np.intp)
+    scores = np.empty(size, dtype=np.float32)
+    neighbours = []
+    hashes = np.asarray(hashes, dtype=np.uint64)
+    for offset in range(0, size, 256):
+        block = features[offset:offset + 256] @ features.T
+        indices = np.arange(len(block))
+        block[indices, indices + offset] = -np.inf
+        best = block.argmax(axis=1)
+        nearest[offset:offset + len(block)] = best
+        scores[offset:offset + len(block)] = block[indices, best]
+        for i, row in enumerate(block, offset):
+            candidates = np.flatnonzero(row >= cutoff)
+            distances = np.bitwise_count(hashes[i] ^ hashes[candidates])
+            neighbours.append([
+                (int(j), float(row[j]), int(distance))
+                for j, distance in zip(candidates, distances, strict=True)
+                if distance <= hash_limit
+            ])
+    return neighbours, nearest, scores
+
+
+def candidate_groups(worlds, hashes, neighbours, cutoff, hash_limit):
     # A world can only join by matching its representative directly.
     remaining = np.ones(len(worlds), dtype=bool)
-    hashes = np.asarray(hashes, dtype=np.uint64)
-    shas = np.array([world.sha or "" for world in worlds])
+    identical = defaultdict(list)
+    for i, world in enumerate(worlds):
+        if world.sha:
+            identical[world.sha].append(i)
     order = sorted(range(len(worlds)), key=lambda i: (
         worlds[i].full_bytes is None, not worlds[i].full_url, worlds[i].id
     ))
@@ -133,13 +178,18 @@ def candidate_groups(worlds, hashes, similarity, cutoff, hash_limit):
         if not remaining[rep]:
             continue
         remaining[rep] = False
-        distances = np.bitwise_count(hashes[rep] ^ hashes)
-        exact = (shas == shas[rep]) & (shas[rep] != "")
-        close = (similarity[rep] >= cutoff) & (distances <= hash_limit)
-        members = np.flatnonzero(remaining & (exact | close))
-        remaining[members] = False
-        if members.size:
-            groups.append((rep, members, distances, exact))
+        matches = {
+            i: (distance, False)
+            for i, score, distance in neighbours[rep]
+            if remaining[i] and score >= cutoff and distance <= hash_limit
+        }
+        for i in identical.get(worlds[rep].sha, ()):
+            if remaining[i]:
+                matches[i] = ((hashes[rep] ^ hashes[i]).bit_count(), True)
+        if matches:
+            members = [(i, *matches[i]) for i in sorted(matches)]
+            remaining[list(matches)] = False
+            groups.append((rep, members))
     return groups
 
 
@@ -160,7 +210,7 @@ def write_review(output, worlds, hashes, similarity, review_rows):
 
     cards = []
     for label, rep, member in review_rows:
-        score = similarity[rep, member]
+        score = similarity(rep, member)
         distance = (hashes[rep] ^ hashes[member]).bit_count()
         cards.append(f"<section><h2>{label} · cosine {score:.3f} · hash distance {distance}</h2>"
                      f"<div class='pair'>{image_card(worlds[rep])}{image_card(worlds[member])}</div></section>")
@@ -179,7 +229,7 @@ def write_review(output, worlds, hashes, similarity, review_rows):
         draw = ImageDraw.Draw(grid)
         for row, (label, rep, member) in enumerate(review_rows[offset:offset + 8]):
             index = offset + row + 1
-            score = similarity[rep, member]
+            score = similarity(rep, member)
             distance = (hashes[rep] ^ hashes[member]).bit_count()
             draw.text((5, 146 * row + 4), f"{index}. {label}  {score:.3f} / {distance}", fill="white")
             for x, world in ((241, worlds[rep]), (583, worlds[member])):
@@ -193,11 +243,39 @@ def write_review(output, worlds, hashes, similarity, review_rows):
         grid.save(output / f"review-{offset // 8 + 1}.jpg", quality=87)
 
 
+def write_calibration(output, worlds, hashes, neighbours, similarity):
+    """Include saved worlds in the calibration, independently of keeper ranking."""
+    identical = defaultdict(list)
+    for i, world in enumerate(worlds):
+        if world.sha:
+            identical[world.sha].append(i)
+    with (output / "calibration-pairs.csv").open("w", newline="", encoding="utf-8") as stream:
+        writer = csv.writer(stream)
+        writer.writerow(("representative", "candidate", "cosine", "hash_distance",
+                         "same_thumbnail_sha256", "representative_full_res_saved",
+                         "both_100k_saved", "candidate_full_res_saved"))
+        for i, nearby in enumerate(neighbours):
+            pairs = {j: (score, distance) for j, score, distance in nearby if j > i}
+            for j in identical.get(worlds[i].sha, ()):
+                if j > i and j not in pairs:
+                    pairs[j] = (similarity(i, j), (hashes[i] ^ hashes[j]).bit_count())
+            for j, (score, distance) in pairs.items():
+                first, second = worlds[i], worlds[j]
+                writer.writerow((first.id, second.id, f"{score:.6f}", distance,
+                                 bool(first.sha and first.sha == second.sha),
+                                 bool(first.full_bytes), bool(first.low_bytes and second.low_bytes),
+                                 bool(second.full_bytes)))
+
+
 def analyse(worlds, hashes, features, output, seed):
-    # Exact matrix for the small pilot only. A catalog-wide run needs a neighbour index.
-    similarity = features @ features.T
-    np.fill_diagonal(similarity, -1)
-    nearest = similarity.argmax(axis=1)
+    gates = ((0.97, 6), (0.94, 10), (0.90, 14))
+    print(f"Scoring {len(worlds):,} thumbnails in blocks", flush=True)
+    neighbours, nearest, scores = find_neighbours(features, hashes, *gates[-1])
+
+    def similarity(i, j):
+        return float(features[i] @ features[j])
+
+    write_calibration(output, worlds, hashes, neighbours, similarity)
     typical_bytes = int(np.median([w.full_bytes for w in worlds if w.full_bytes])) if any(
         w.full_bytes for w in worlds
     ) else None
@@ -205,10 +283,10 @@ def analyse(worlds, hashes, features, output, seed):
         w.full_bytes is None and w.full_url for w in worlds
     ), "sample_median_full_res_bytes": typical_bytes, "thresholds": []}
     review = []
-    for cutoff, hash_limit in ((0.97, 6), (0.94, 10), (0.90, 14)):
-        groups = candidate_groups(worlds, hashes, similarity, cutoff, hash_limit)
-        deferred = [(rep, i, int(distances[i]), bool(exact[i]))
-                    for rep, members, distances, exact in groups for i in members
+    for cutoff, hash_limit in gates:
+        groups = candidate_groups(worlds, hashes, neighbours, cutoff, hash_limit)
+        deferred = [(rep, i, distance, exact)
+                    for rep, members in groups for i, distance, exact in members
                     if worlds[i].full_bytes is None and worlds[i].full_url]
         stats["thresholds"].append({
             "cosine": cutoff, "hash_limit": hash_limit, "groups": len(groups),
@@ -224,10 +302,10 @@ def analyse(worlds, hashes, features, output, seed):
                 writer.writerow(("representative", "candidate", "cosine", "hash_distance",
                                  "same_thumbnail_sha256", "representative_full_res_saved", "both_100k_saved"))
                 for rep, i, distance, exact in deferred:
-                    writer.writerow((worlds[rep].id, worlds[i].id, f"{similarity[rep,i]:.6f}", distance,
+                    writer.writerow((worlds[rep].id, worlds[i].id, f"{similarity(rep,i):.6f}", distance,
                                      exact, bool(worlds[rep].full_bytes),
                                      bool(worlds[rep].low_bytes and worlds[i].low_bytes)))
-        pool = [(rep, int(i)) for rep, members, _, _ in groups for i in members]
+        pool = [(rep, i) for rep, members in groups for i, _, _ in members]
         pending = [(rep, int(i)) for rep, i, _, _ in deferred]
         choices = pending or pool
         seen_pairs = {tuple(sorted((rep, i))) for _, rep, i in review}
@@ -239,13 +317,13 @@ def analyse(worlds, hashes, features, output, seed):
     pending_neighbours = {(min(i, int(j)), max(i, int(j))) for i, j in enumerate(nearest)
                           if worlds[i].full_bytes is None and worlds[i].full_url
                           and worlds[i].sha != worlds[j].sha}
-    pending_neighbours = sorted(pending_neighbours, key=lambda pair: similarity[pair], reverse=True)
+    pending_neighbours = sorted(pending_neighbours, key=lambda pair: (-similarity(*pair), pair))
     seen_pairs = {tuple(sorted((rep, i))) for _, rep, i in review}
     model_only = [pair for pair in pending_neighbours if pair not in seen_pairs
                   and (hashes[pair[0]] ^ hashes[pair[1]]).bit_count() > 14]
     review.extend(("Model only", *pair) for pair in model_only[:8])
     stats["median_pending_nearest_cosine"] = float(np.median([
-        similarity[i, j] for i, j in enumerate(nearest) if worlds[i].full_bytes is None and worlds[i].full_url
+        scores[i] for i, world in enumerate(worlds) if world.full_bytes is None and world.full_url
     ])) if stats["full_res_pending"] else None
     write_review(output, worlds, hashes, similarity, review)
     (output / "summary.json").write_text(json.dumps(stats, indent=2), encoding="utf-8")
@@ -258,15 +336,26 @@ def main():
     parser.add_argument("--model", type=Path, default=Path("work/dedupe-env/model_quantized.onnx"))
     parser.add_argument("--output", type=Path, default=Path("outputs/dedupe-pilot"))
     parser.add_argument("--sample", type=int, default=5000)
+    parser.add_argument("--reuse", type=Path, help="Reuse embeddings from the same archive and model")
+    parser.add_argument("--analyse-only", type=Path, help="Analyse saved embeddings without reading additional thumbnails")
     parser.add_argument("--batch", type=int, default=16)
     parser.add_argument("--seed", type=int, default=11386)
     args = parser.parse_args()
-    if not 2 <= args.sample <= 10000 or args.batch < 1:
-        parser.error("use a pilot sample between 2 and 10000 and a positive batch size")
+    if not 2 <= args.sample <= 50000 or args.batch < 1:
+        parser.error("use a pilot sample between 2 and 50000 and a positive batch size")
     args.output.mkdir(parents=True, exist_ok=True)
     worlds = sample(args.archive, args.sample, args.seed)
     print(f"Sampled {len(worlds):,} indexed thumbnails", flush=True)
-    worlds, hashes, features = encode(worlds, args.model, args.output, args.batch)
+    if args.analyse_only:
+        by_id = {world.id: world for world in worlds}
+        with np.load(args.analyse_only, allow_pickle=False) as data:
+            worlds = [by_id[uid] for uid in data["ids"]]
+            hashes = [int(value) for value in data["phashes"]]
+            features = data["embeddings"]
+    else:
+        worlds, hashes, features = encode(worlds, args.model, args.output, args.batch, args.reuse)
+    if len(worlds) < 2:
+        parser.error("fewer than two sampled thumbnails could be read")
     analyse(worlds, hashes, features, args.output, args.seed)
 
 
