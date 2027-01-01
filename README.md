@@ -58,6 +58,12 @@ Run `python -u work/dedupe_catalogue.py` from the repository root with the same 
 
 The index, status, summary and `pilot-vs-catalogue.csv` are stored in `outputs/dedupe-catalogue`. The summary counts worlds with matches at each thumbnail cutoff, including worlds with an already saved full-resolution neighbour. These are screening counts for the sampled worlds. Confirm apparent duplicates visually before using the results to choose a keeper.
 
+### Dry-run full-resolution triage
+
+Install `faiss-cpu` in the dedupe environment and run `python -u work/triage_catalogue.py` from the repository root. It uses the existing thumbnail index and checkpoints the neighbour search and thumbnail scoring in `outputs/triage-catalogue`.
+
+`decisions.csv` contains a 50% keep scenario across the catalogue, with slots reserved for worlds lacking indexed thumbnails. `reclaim-candidates.csv` proposes saved full-resolution copies that have a thumbnail match to a selected, already saved world. `download-candidates.csv` ranks selected worlds with unsaved full-resolution files and shows which could fit within the proposed reclaim budget. Download sizes use measured per-model medians. The dry run only writes its reports and caches. Inspect `review.html` and verify candidates before choosing files to remove or download.
+
 ### Optional parallel thumbnails
 
 While the main downloader is saving priority or unclassified SPZs, run `python -u work/collect_thumbs.py --baseline 1428` from the repository root. Replace 1428 with the recent hourly SPZ rate. The worker checks for downloaded splats missing thumbnails before each batch of up to 60 catalogue entries. It also fetches WebPs for metadata-only and text-only worlds using public URLs from saved metadata. It makes no additional detail API requests. After scanning the catalogue it watches for new downloads and due retries. Restarting skips saved WebPs. In the gallery choose **All worlds** or **Metadata only** to browse these previews. The viewer displays a placeholder when a WebP is unavailable.
