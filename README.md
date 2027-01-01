@@ -42,6 +42,12 @@ Only archive and redistribute material you have permission to use. Review metada
 
 Run `python work/likes.py` after catalogue collection to index positive Marble like counts in the local download database. Re-run it after any catalogue changes. The metadata and file workers check this index before each normal batch and select eligible worlds by descending likes, including text-only worlds. They continue the ordinary five stages when no liked items are ready. The forecast lists liked worlds separately because they overlap the non-text target. Its combined storage margin includes outstanding liked text-only splats and thumbnails across the entire catalogue.
 
+### Near-duplicate pilot
+
+Run `python work/dedupe_pilot.py --archive E:/MarbleArchive --model path/to/model_quantized.onnx` with Pillow, NumPy 2, SciPy and ONNX Runtime installed. The model is the [quantised DINOv2 Small ONNX export](https://huggingface.co/Xenova/dinov2-small/blob/c2bb04a/onnx/model_quantized.onnx). The pilot uses a repeatable sample of 5,000 thumbnails and runs on the CPU.
+
+Open `outputs/dedupe-pilot/review.html` to inspect suggested matches. The directory also contains the candidate CSV, embeddings and a summary. Estimated deferred bytes use the sample median full-resolution file size. Thumbnail similarity is evidence for review. Verify the 3D scenes before using the candidates to change preservation priorities. The pilot opens both SQLite indexes read-only.
+
 ### Optional parallel thumbnails
 
 While the main downloader is saving priority or unclassified SPZs, run `python -u work/collect_thumbs.py --baseline 1428` from the repository root. Replace 1428 with the recent hourly SPZ rate. The worker checks for downloaded splats missing thumbnails before each batch of up to 60 catalogue entries. It also fetches WebPs for metadata-only and text-only worlds using public URLs from saved metadata. It makes no additional detail API requests. After scanning the catalogue it watches for new downloads and due retries. Restarting skips saved WebPs. In the gallery choose **All worlds** or **Metadata only** to browse these previews. The viewer displays a placeholder when a WebP is unavailable.

@@ -17,6 +17,7 @@
 !/work/collect_thumbs.py
 !/work/collect_100k.py
 !/work/test_queue.py
+!/work/dedupe_pilot.py
 !/outputs/
 /outputs/*
 !/outputs/MarbleBrowser/
