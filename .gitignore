@@ -20,6 +20,7 @@
 !/work/dedupe_pilot.py
 !/work/dedupe_catalogue.py
 !/work/triage_catalogue.py
+!/work/plan_gem_downloads.py
 !/work/audit_dedupe_geometry.py
 !/outputs/
 /outputs/*
